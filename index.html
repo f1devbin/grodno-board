@@ -711,11 +711,15 @@ function fetchOnlineBg() {
     fetch(BG_ONLINE_BASE, { cache: 'no-store' })
         .then(function (r) { return r.text(); })
         .then(function (html) {
+            /* ищем имена картинок по всему коду страницы: и в ссылках, и просто текстом,
+               например «126_1.jpg». Берём только само имя файла (после последнего /). */
             var names = [];
-            var re = /href\s*=\s*["']([^"']+\.(?:jpe?g|png|webp|gif))["']/gi;
+            var re = /[A-Za-z0-9_\-]+\.(?:jpe?g|png|webp|gif)/gi;
             var m;
             while ((m = re.exec(html))) {
-                var n = m[1].replace(/\?.*$/, '').replace(/^\.\//, '');
+                var n = m[0];
+                var slash = n.lastIndexOf('/');
+                if (slash !== -1) n = n.slice(slash + 1);
                 if (names.indexOf(n) === -1) names.push(n);
             }
 
