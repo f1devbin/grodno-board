@@ -720,8 +720,8 @@ function fetchOnlineBg() {
 
             if (!names.length) {
                 BG_ERR = 'нет имён картинок в HTML';
-                BG_MODE = 'котёл · нет фото в каталоге';
                 setBg(getDefaultBg(), false);
+                BG_MODE = 'котёл · нет фото в каталоге';
                 return;
             }
 
@@ -736,8 +736,8 @@ function fetchOnlineBg() {
         })
         .catch(function (e) {
             BG_ERR = (e && e.message) || 'ошибка';
-            BG_MODE = 'котёл · сеть недоступна';
             setBg(getDefaultBg(), false);
+            BG_MODE = 'котёл · сеть недоступна';
         });
 }
 function startBackground() {
