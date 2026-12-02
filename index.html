@@ -675,7 +675,8 @@
    Плюс фон по умолчанию из CSS (котёл «ДОЛЖНИКИ SVM»), он сохранён и в файле bg_keep.jpg. */
 
 var DEFAULT_BG = null;   /* котёл из CSS, берём при первом запуске */
-var BG_MODE = 'котёл';   /* котёл / встроенный / сетевой — для отладки */
+var BG_MODE = 'котёл';   /* котёл / сетевой — для отладки */
+var BG_ERR = null;
 
 function getDefaultBg() {
     if (!DEFAULT_BG) {
@@ -718,6 +719,7 @@ function fetchOnlineBg() {
             }
 
             if (!names.length) {
+                BG_ERR = 'нет имён картинок в HTML';
                 BG_MODE = 'котёл · нет фото в каталоге';
                 setBg(getDefaultBg(), false);
                 return;
@@ -729,9 +731,11 @@ function fetchOnlineBg() {
                 setBg(getDefaultBg(), false);
                 return;
             }
+            BG_ERR = null;
             setBg('url("' + full + '")', true);
         })
-        .catch(function () {
+        .catch(function (e) {
+            BG_ERR = (e && e.message) || 'ошибка';
             BG_MODE = 'котёл · сеть недоступна';
             setBg(getDefaultBg(), false);
         });
@@ -1793,8 +1797,7 @@ var SETTINGS = {
     weekDay: 5,
     weekTime: '17:00',
     trafficRegion: 10274,
-    bgKeep: false,      /* зафиксировать старый фон (котёл) */
-    bgOnline: false,    /* подгружать случайные фото Гродно из Викисклада */
+    bgOnline: false,    /* показывать фото из каталога бота */
     bgEveryMin: 15,     /* как часто менять фон, минут */
     blocks: { traffic: true, week: true, weather: true, clock: true, ticker: true, cat: true, precip: true }
 };
@@ -1944,19 +1947,7 @@ function fillSettingsForm() {
 
     var bg = $('setBg');
     bg.innerHTML = '';
-    var bgChips = [
-        chip('Старый фон', !!SETTINGS.bgKeep),
-        chip('Фото из сети', !!SETTINGS.bgOnline)
-    ];
-    /* взаимоисключающие: или старый фон, или фото из сети, или ни одно (пейзажи) */
-    bgChips.forEach(function (el) {
-        el.addEventListener('click', function () {
-            bgChips.forEach(function (other) {
-                if (other !== el) other.classList.remove('is-on');
-            });
-        });
-        bg.appendChild(el);
-    });
+    bg.appendChild(chip('Фото из сети', !!SETTINGS.bgOnline));
 
     $('setBgEvery').value = SETTINGS.bgEveryMin || 15;
 }
@@ -2027,7 +2018,6 @@ function saveSettingsFromForm() {
     BLOCK_CHOICES.forEach(function (b) { next.blocks[b.key] = blocks.indexOf(b.name) !== -1; });
 
     var bgPicked = picked($('setBg'));
-    next.bgKeep = bgPicked.indexOf('Старый фон') !== -1;
     next.bgOnline = bgPicked.indexOf('Фото из сети') !== -1;
 
     var bgEvery = Number($('setBgEvery').value);
@@ -2151,7 +2141,7 @@ function initDebug() {
         ' · webp ' + webp +
         ' · fetch ' + (window.fetch ? 'да' : 'нет') +
         ' · xhr ' + (window.XMLHttpRequest ? 'да' : 'нет') +
-        '\nфон: ' + BG_MODE +
+        '\nфон: ' + BG_MODE + (BG_ERR ? ' · ' + BG_ERR : '') +
         '\nзвук: ' + (purr.playing ? 'мурчит' : 'молчит') + ' · ' + (purr.buffer ? 'запись' : 'нет буфера');
     document.getElementById('stage').appendChild(box);
 }
