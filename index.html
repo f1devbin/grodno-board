@@ -756,7 +756,7 @@ function startBackground() {
 function setBg(value, fade) {
     if (!value) return;
 
-    BG_MODE = value.indexOf('http') === 0 ? 'сетевой' : 'котёл';
+    BG_MODE = value.indexOf('http') !== -1 ? 'сетевой' : 'котёл';
 
     var next = $('bgSharpNext');
     if (fade && next) {
