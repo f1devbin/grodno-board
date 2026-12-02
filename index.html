@@ -1969,8 +1969,19 @@ function fillSettingsForm() {
 
     var bg = $('setBg');
     bg.innerHTML = '';
-    bg.appendChild(chip('Старый фон', !!SETTINGS.bgKeep));
-    bg.appendChild(chip('Фото из сети', !!SETTINGS.bgOnline));
+    var bgChips = [
+        chip('Старый фон', !!SETTINGS.bgKeep),
+        chip('Фото из сети', !!SETTINGS.bgOnline)
+    ];
+    /* взаимоисключающие: или старый фон, или фото из сети, или ни одно (пейзажи) */
+    bgChips.forEach(function (el) {
+        el.addEventListener('click', function () {
+            bgChips.forEach(function (other) {
+                if (other !== el) other.classList.remove('is-on');
+            });
+        });
+        bg.appendChild(el);
+    });
 
     $('setBgEvery').value = SETTINGS.bgEveryMin || 15;
 }
