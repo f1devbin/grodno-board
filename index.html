@@ -627,6 +627,13 @@
                 <span>Фон</span>
                 <div class="set__chips" id="setBg"></div>
             </div>
+
+            <div class="set__group">
+                <span>Смена фона</span>
+                <div class="set__inline">
+                    каждые <input id="setBgEvery" type="number" min="1" max="1440" step="1" style="width:72px"> мин
+                </div>
+            </div>
         </div>
         </div>
 
@@ -674,6 +681,7 @@ var BG_URIS = [
 ];
 
 var DEFAULT_BG = null;   /* котёл из CSS, берём при первом запуске */
+var BG_MODE = 'котёл';   /* котёл / встроенный / сетевой — для отладки */
 
 function getDefaultBg() {
     if (!DEFAULT_BG) {
@@ -711,12 +719,16 @@ function fetchOnlineBg() {
                 setRandomBg(true);
             }
         })
-        .catch(function () { setRandomBg(true); });
+        .catch(function () {
+            BG_MODE = 'встроенный · сеть недоступна';
+            setRandomBg(true);
+        });
 }
 
 function startBackground() {
     /* галочка «Старый фон» — фиксируем котёл и не меняем */
     if (SETTINGS.bgKeep) {
+        BG_MODE = 'котёл';
         setBg(getDefaultBg(), false);
         return;
     }
@@ -726,15 +738,21 @@ function startBackground() {
     /* если включены фото из сети — первый раз тянем сразу, не дожидаясь 15 минут */
     if (SETTINGS.bgOnline) setTimeout(fetchOnlineBg, 1200);
 
+    var everyMs = (SETTINGS.bgEveryMin || 15) * 60 * 1000;
+
     setInterval(function () {
         if (SETTINGS.bgOnline) fetchOnlineBg();
         else setRandomBg(true);
-    }, 15 * 60 * 1000);
+    }, everyMs);
 }
 
 
 function setBg(value, fade) {
     if (!value) return;
+
+    if (value.indexOf('http') === 0) BG_MODE = 'сетевой';
+    else if (value === DEFAULT_BG || value.indexOf(getDefaultBg()) === 0) BG_MODE = 'котёл';
+    else BG_MODE = 'встроенный';
 
     var next = $('bgSharpNext');
     if (fade && next) {
@@ -1568,6 +1586,7 @@ var TRAFFIC_REGION = 10274;   /* код города в Яндексе, меня
 function trafficUrls(region) {
     var direct = 'https://export.yandex.ru/bar/reginfo.xml?region=' + region;
     return [
+        'traffic?region=' + region,          /* локальный serve.py (тот же origin, всегда работает) */
         direct,
         'https://r.jina.ai/' + direct,
         'https://api.allorigins.win/raw?url=' + encodeURIComponent(direct)
@@ -1784,6 +1803,7 @@ var SETTINGS = {
     trafficRegion: 10274,
     bgKeep: false,      /* зафиксировать старый фон (котёл) */
     bgOnline: false,    /* подгружать случайные фото Гродно из Викисклада */
+    bgEveryMin: 15,     /* как часто менять фон, минут */
     blocks: { traffic: true, week: true, weather: true, clock: true, ticker: true, cat: true, precip: true }
 };
 
@@ -1934,6 +1954,8 @@ function fillSettingsForm() {
     bg.innerHTML = '';
     bg.appendChild(chip('Старый фон', !!SETTINGS.bgKeep));
     bg.appendChild(chip('Фото из сети', !!SETTINGS.bgOnline));
+
+    $('setBgEvery').value = SETTINGS.bgEveryMin || 15;
 }
 
 function findCity() {
@@ -2004,6 +2026,9 @@ function saveSettingsFromForm() {
     var bgPicked = picked($('setBg'));
     next.bgKeep = bgPicked.indexOf('Старый фон') !== -1;
     next.bgOnline = bgPicked.indexOf('Фото из сети') !== -1;
+
+    var bgEvery = Number($('setBgEvery').value);
+    next.bgEveryMin = (bgEvery >= 1 && bgEvery <= 1440) ? Math.round(bgEvery) : 15;
 
     writeSettings(next);
     location.reload();
@@ -2123,6 +2148,7 @@ function initDebug() {
         ' · webp ' + webp +
         ' · fetch ' + (window.fetch ? 'да' : 'нет') +
         ' · xhr ' + (window.XMLHttpRequest ? 'да' : 'нет') +
+        '\nфон: ' + BG_MODE +
         '\nзвук: ' + (purr.playing ? 'мурчит' : 'молчит') + ' · ' + (purr.buffer ? 'запись' : 'нет буфера');
     document.getElementById('stage').appendChild(box);
 }
