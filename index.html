@@ -692,39 +692,52 @@ function getDefaultBg() {
 }
 
 /* случайное фото Гродно из Викисклада — «всегда разные» без нарушения лицензий */
-function fetchOnlineBg() {
-    var url = 'https://commons.wikimedia.org/w/api.php?action=query' +
-        '&generator=search&gsrsearch=%D0%93%D1%80%D0%BE%D0%B4%D0%BD%D0%BE' +
-        '&gsrnamespace=6&gsrlimit=50' +
-        '&prop=imageinfo&iiprop=url|size|mime&iiurlwidth=1024' +
-        '&format=json&origin=*';
+/* каталог фото для фона — с локального бота. Имя файла берём из листинга
+   страницы, само фото ставим как CSS-фон (для картинки CORS не нужен). */
+var BG_ONLINE_BASE = 'http://192.168.1.192/bots/MyGrodnoBot/img/';
 
-    fetch(url)
-        .then(function (r) { return r.json(); })
-        .then(function (d) {
-            var pages = d && d.query && d.query.pages;
-            var cands = [];
-            Object.keys(pages || {}).forEach(function (k) {
-                var ii = pages[k].imageinfo && pages[k].imageinfo[0];
-                if (!ii) return;
-                if (ii.mime === 'image/jpeg' && ii.width > ii.height &&
-                    ii.width >= 800 && ii.thumburl) {
-                    cands.push(ii.thumburl);
-                }
-            });
-            if (cands.length) {
-                var u = cands[Math.floor(Math.random() * cands.length)];
-                setBg('url("' + u + '")', true);
-            } else {
-                setRandomBg(true);
+function resolveBgUrl(name) {
+    name = String(name || '').trim();
+    if (!name) return null;
+    if (/^https?:\/\//.test(name)) return name;              /* уже абсолютный */
+    if (name.charAt(0) === '/') {                               /* путь от корня хоста */
+        return 'http://192.168.1.192' + name;
+    }
+    return BG_ONLINE_BASE.replace(/\/?$/, '/') + name;         /* просто имя файла */
+}
+
+function fetchOnlineBg() {
+    /* листинг каталога: вытаскиваем все href на картинки */
+    fetch(BG_ONLINE_BASE, { cache: 'no-store' })
+        .then(function (r) { return r.text(); })
+        .then(function (html) {
+            var names = [];
+            var re = /href\s*=\s*["']([^"']+\.(?:jpe?g|png|webp|gif))["']/gi;
+            var m;
+            while ((m = re.exec(html))) {
+                var n = m[1].replace(/\?.*$/, '').replace(/^\.\//, '');
+                if (names.indexOf(n) === -1) names.push(n);
             }
+
+            if (!names.length) {
+                BG_MODE = 'встроенный · нет фото в каталоге';
+                setRandomBg(true);
+                return;
+            }
+
+            var name = names[Math.floor(Math.random() * names.length)];
+            var full = resolveBgUrl(name);
+            if (!full) {
+                setRandomBg(true);
+                return;
+            }
+            setBg('url("' + full + '")', true);
         })
         .catch(function () {
             BG_MODE = 'встроенный · сеть недоступна';
             setRandomBg(true);
         });
 }
-
 function startBackground() {
     /* галочка «Старый фон» — фиксируем котёл и не меняем */
     if (SETTINGS.bgKeep) {
