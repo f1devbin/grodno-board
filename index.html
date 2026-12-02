@@ -723,6 +723,9 @@ function startBackground() {
 
     setRandomBg(false);
 
+    /* если включены фото из сети — первый раз тянем сразу, не дожидаясь 15 минут */
+    if (SETTINGS.bgOnline) setTimeout(fetchOnlineBg, 1200);
+
     setInterval(function () {
         if (SETTINGS.bgOnline) fetchOnlineBg();
         else setRandomBg(true);
