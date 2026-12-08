@@ -285,17 +285,21 @@
     }
 
     /* ---------- осадки ---------- */
-    #precip{position:absolute; inset:0; z-index:4; pointer-events:none; overflow:hidden}
+    #precip{position:absolute; inset:0; z-index:6; pointer-events:none; overflow:hidden}
     #precip .flake, #precip .drop{position:absolute; top:0; will-change:transform}
     #precip .flake{
-        border-radius:50%;
-        background:radial-gradient(circle at 50% 50%,
-            #ffffff 0%, rgba(246,251,255,.92) 58%,
-            rgba(226,242,255,.32) 76%, rgba(210,232,255,0) 88%);
         animation-name:flakeFall; animation-timing-function:linear; animation-fill-mode:forwards;
-        filter:blur(.3px);
     }
-    #precip .flake i{display:block; width:100%; height:100%; animation:flakeSway 3.4s ease-in-out infinite alternate}
+    #precip .flake i{
+        display:block; width:100%; height:100%;
+        background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Cg%20stroke%3D%22%23ffffff%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22%20fill%3D%22none%22%3E%3Cline%20x1%3D%2250%22%20y1%3D%2250%22%20x2%3D%2250%22%20y2%3D%2210%22%2F%3E%3Cline%20x1%3D%2250%22%20y1%3D%2226%22%20x2%3D%2257.7942%22%20y2%3D%2221.5%22%2F%3E%3Cline%20x1%3D%2250%22%20y1%3D%2226%22%20x2%3D%2242.2058%22%20y2%3D%2221.5%22%2F%3E%3Cline%20x1%3D%2250%22%20y1%3D%2216%22%20x2%3D%2257.7942%22%20y2%3D%2211.5%22%2F%3E%3Cline%20x1%3D%2250%22%20y1%3D%2216%22%20x2%3D%2242.2058%22%20y2%3D%2211.5%22%2F%3E%3Cline%20x1%3D%2250%22%20y1%3D%2250%22%20x2%3D%2284.641%22%20y2%3D%2230%22%2F%3E%3Cline%20x1%3D%2270.7846%22%20y1%3D%2238%22%20x2%3D%2278.5788%22%20y2%3D%2242.5%22%2F%3E%3Cline%20x1%3D%2270.7846%22%20y1%3D%2238%22%20x2%3D%2270.7846%22%20y2%3D%2229%22%2F%3E%3Cline%20x1%3D%2279.4449%22%20y1%3D%2233%22%20x2%3D%2287.2391%22%20y2%3D%2237.5%22%2F%3E%3Cline%20x1%3D%2279.4449%22%20y1%3D%2233%22%20x2%3D%2279.4449%22%20y2%3D%2224%22%2F%3E%3Cline%20x1%3D%2250%22%20y1%3D%2250%22%20x2%3D%2284.641%22%20y2%3D%2270%22%2F%3E%3Cline%20x1%3D%2270.7846%22%20y1%3D%2262%22%20x2%3D%2270.7846%22%20y2%3D%2271%22%2F%3E%3Cline%20x1%3D%2270.7846%22%20y1%3D%2262%22%20x2%3D%2278.5788%22%20y2%3D%2257.5%22%2F%3E%3Cline%20x1%3D%2279.4449%22%20y1%3D%2267%22%20x2%3D%2279.4449%22%20y2%3D%2276%22%2F%3E%3Cline%20x1%3D%2279.4449%22%20y1%3D%2267%22%20x2%3D%2287.2391%22%20y2%3D%2262.5%22%2F%3E%3Cline%20x1%3D%2250%22%20y1%3D%2250%22%20x2%3D%2250%22%20y2%3D%2290%22%2F%3E%3Cline%20x1%3D%2250%22%20y1%3D%2274%22%20x2%3D%2242.2058%22%20y2%3D%2278.5%22%2F%3E%3Cline%20x1%3D%2250%22%20y1%3D%2274%22%20x2%3D%2257.7942%22%20y2%3D%2278.5%22%2F%3E%3Cline%20x1%3D%2250%22%20y1%3D%2284%22%20x2%3D%2242.2058%22%20y2%3D%2288.5%22%2F%3E%3Cline%20x1%3D%2250%22%20y1%3D%2284%22%20x2%3D%2257.7942%22%20y2%3D%2288.5%22%2F%3E%3Cline%20x1%3D%2250%22%20y1%3D%2250%22%20x2%3D%2215.359%22%20y2%3D%2270%22%2F%3E%3Cline%20x1%3D%2229.2154%22%20y1%3D%2262%22%20x2%3D%2221.4212%22%20y2%3D%2257.5%22%2F%3E%3Cline%20x1%3D%2229.2154%22%20y1%3D%2262%22%20x2%3D%2229.2154%22%20y2%3D%2271%22%2F%3E%3Cline%20x1%3D%2220.5551%22%20y1%3D%2267%22%20x2%3D%2212.7609%22%20y2%3D%2262.5%22%2F%3E%3Cline%20x1%3D%2220.5551%22%20y1%3D%2267%22%20x2%3D%2220.5551%22%20y2%3D%2276%22%2F%3E%3Cline%20x1%3D%2250%22%20y1%3D%2250%22%20x2%3D%2215.359%22%20y2%3D%2230%22%2F%3E%3Cline%20x1%3D%2229.2154%22%20y1%3D%2238%22%20x2%3D%2229.2154%22%20y2%3D%2229%22%2F%3E%3Cline%20x1%3D%2229.2154%22%20y1%3D%2238%22%20x2%3D%2221.4212%22%20y2%3D%2242.5%22%2F%3E%3Cline%20x1%3D%2220.5551%22%20y1%3D%2233%22%20x2%3D%2220.5551%22%20y2%3D%2224%22%2F%3E%3Cline%20x1%3D%2220.5551%22%20y1%3D%2233%22%20x2%3D%2212.7609%22%20y2%3D%2237.5%22%2F%3E%3Ccircle%20cx%3D%2250%22%20cy%3D%2250%22%20r%3D%223.2%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
+        background-size:100% 100%; background-repeat:no-repeat;
+        filter:drop-shadow(0 0 5px rgba(210,235,255,.55));
+        animation:flakeSway 3.4s ease-in-out infinite alternate;
+    }
+    #precip .flake.is-settled{animation:none}
+    #precip .flake.is-settled i{animation:none}
+    #precip .flake.is-clearing{opacity:0; transition:opacity .7s ease}
     @keyframes flakeFall{from{transform:translateY(-80px)}to{transform:translateY(640px)}}
     @keyframes flakeSway{from{transform:translateX(-14px)}to{transform:translateX(14px)}}
 
@@ -1519,27 +1523,51 @@ function setPrecip(type) {
     precip.type = type;
     box.innerHTML = '';
     if (precip.timer) { clearTimeout(precip.timer); precip.timer = null; }
+    if (precip.clearTimer) { clearInterval(precip.clearTimer); precip.clearTimer = null; }
     if (type === 'none') return;
 
     var isSnow = type === 'snow';
-    var maxCount = isSnow ? 3 : 16;      /* снежинки редкие, капли — сплошной поток */
+    var maxCount = isSnow ? 14 : 24;   /* снежинок заметно больше, капли — сплошной поток */
+    precip.settled = 0;
+    precip.active = 0;                 /* летящих частиц (осевшие не в счёт) */
+
+    /* осевшие снежинки сбрасываются раз в 25 секунд */
+    function clearSnowPile() {
+        var pile = box.querySelectorAll('.is-settled');
+        Array.prototype.forEach.call(pile, function (el) { el.classList.add('is-clearing'); });
+        setTimeout(function () {
+            var gone = box.querySelectorAll('.is-clearing');
+            Array.prototype.forEach.call(gone, function (el) {
+                if (el.parentNode) el.parentNode.removeChild(el);
+            });
+            precip.settled = 0;
+        }, 750);
+    }
+
+    function settleFlake(el) {
+        /* снежинка ложится внизу сцены, с лёгким случайным поворотом */
+        el.style.left = (Math.random() * 100).toFixed(2) + '%';
+        el.style.top = (560 - (10 + Math.random() * 42)).toFixed(1) + 'px';
+        el.style.transform = 'rotate(' + (Math.random() * 100 - 50).toFixed(0) + 'deg)';
+        el.classList.add('is-settled');
+        precip.settled += 1;
+    }
 
     function spawn() {
         if (precip.type !== type) return;
 
-        if (box.childElementCount < maxCount) {
+        if (precip.active < maxCount) {
             var el = document.createElement('div');
             el.className = isSnow ? 'flake' : 'drop';
 
             if (isSnow) {
-                /* размер задан в экранных пикселях: делим на масштаб сцены,
-                   иначе на уменьшенном окне хлопья превращаются в точки */
-                var size = (34 + Math.random() * 13) / (stageScale || 1);
+                /* размер в экранных пикселях: делим на масштаб сцены */
+                var size = (30 + Math.random() * 16) / (stageScale || 1);
                 el.style.width = size.toFixed(1) + 'px';
                 el.style.height = size.toFixed(1) + 'px';
                 el.style.left = (Math.random() * 100).toFixed(2) + '%';
-                el.style.animationDuration = (10 + Math.random() * 7).toFixed(2) + 's';
-                el.style.opacity = (0.66 + Math.random() * 0.28).toFixed(2);
+                el.style.animationDuration = (7 + Math.random() * 7).toFixed(2) + 's';
+                el.style.opacity = (0.7 + Math.random() * 0.28).toFixed(2);
                 el.innerHTML = '<i style="animation-duration:' +
                     (3 + Math.random() * 2.5).toFixed(2) + 's;animation-delay:-' +
                     (Math.random() * 3).toFixed(2) + 's"></i>';
@@ -1549,21 +1577,27 @@ function setPrecip(type) {
                 el.style.left = (Math.random() * 100).toFixed(2) + '%';
                 el.style.width = (w / k).toFixed(1) + 'px';
                 el.style.height = ((w * 3.4 + Math.random() * 26) / k).toFixed(1) + 'px';
-                el.style.animationDuration = (1.05 + Math.random() * 0.8).toFixed(2) + 's';
+                el.style.animationDuration = (1.0 + Math.random() * 0.8).toFixed(2) + 's';
                 el.style.opacity = (0.6 + Math.random() * 0.32).toFixed(2);
             }
 
-            el.addEventListener('animationend', function () {
-                if (el.parentNode) el.parentNode.removeChild(el);
+            precip.active += 1;
+
+            el.addEventListener('animationend', function (e) {
+                precip.active -= 1;
+                if (isSnow) { settleFlake(el); return; }         /* снежинка оседает */
+                if (el.parentNode) el.parentNode.removeChild(el); /* капля исчезает */
             });
 
             box.appendChild(el);
         }
 
         precip.timer = setTimeout(spawn, isSnow
-            ? 1100 + Math.random() * 1600      /* новая снежинка раз в 1,1–2,7 с */
-            : 90 + Math.random() * 220);
+            ? 350 + Math.random() * 500       /* новая снежинка раз в 0,35–0,85 с */
+            : 70 + Math.random() * 200);
     }
+
+    if (isSnow) precip.clearTimer = setInterval(clearSnowPile, 25000);
 
     spawn();
 }
