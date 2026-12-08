@@ -1527,9 +1527,10 @@ function setPrecip(type) {
     if (type === 'none') return;
 
     var isSnow = type === 'snow';
-    var maxCount = isSnow ? 14 : 24;   /* снежинок заметно больше, капли — сплошной поток */
+    var maxCount = isSnow ? 18 : 24;   /* снежинок заметно больше, капли — сплошной поток */
     precip.settled = 0;
     precip.active = 0;                 /* летящих частиц (осевшие не в счёт) */
+    precip.snowLevel = 0;              /* высота сугроба растёт с каждой снежинкой */
 
     /* осевшие снежинки сбрасываются раз в 25 секунд */
     function clearSnowPile() {
@@ -1541,16 +1542,22 @@ function setPrecip(type) {
                 if (el.parentNode) el.parentNode.removeChild(el);
             });
             precip.settled = 0;
+            precip.snowLevel = 0;
         }, 750);
     }
 
+    var maxDrift = CONFIG.ui.designH / 3;   /* сугроб не выше трети экрана */
+
     function settleFlake(el) {
-        /* снежинка ложится внизу сцены, с лёгким случайным поворотом */
+        /* снежинка ложится в сугроб: чем выше уровень, тем выше она может лечь,
+           но плотнее книзу (random² даёт склон, а не ровный столб) */
         el.style.left = (Math.random() * 100).toFixed(2) + '%';
-        el.style.top = (560 - (10 + Math.random() * 42)).toFixed(1) + 'px';
+        var rise = precip.snowLevel * Math.random();
+        el.style.top = (CONFIG.ui.designH - 12 - rise).toFixed(1) + 'px';
         el.style.transform = 'rotate(' + (Math.random() * 100 - 50).toFixed(0) + 'deg)';
         el.classList.add('is-settled');
         precip.settled += 1;
+        precip.snowLevel = Math.min(maxDrift, precip.snowLevel + 3 + Math.random() * 5);
     }
 
     function spawn() {
@@ -1597,7 +1604,22 @@ function setPrecip(type) {
             : 70 + Math.random() * 200);
     }
 
-    if (isSnow) precip.clearTimer = setInterval(clearSnowPile, 25000);
+    /* кот, проходя по низу, смахивает осевший снег вокруг себя */
+    window.__plowSnow = function (catX) {
+        if (!isSnow) return;
+        var half = 160;   /* ширина «пропашки» в дизайн-пикселях */
+        Array.prototype.forEach.call(box.querySelectorAll('.flake.is-settled'), function (el) {
+            var px = parseFloat(el.style.left) / 100 * CONFIG.ui.designW;
+            if (Math.abs(px - catX) < half && !el.classList.contains('is-clearing')) {
+                el.classList.add('is-clearing');
+                setTimeout(function () {
+                    if (el.parentNode) el.parentNode.removeChild(el);
+                }, 750);
+            }
+        });
+    };
+
+    if (isSnow) precip.clearTimer = setInterval(clearSnowPile, 35000);
 
     spawn();
 }
@@ -2383,6 +2405,9 @@ function initCat() {
             frameIdx += 1;
             if (frameIdx >= CAT_SPRITES.walk.length) frameIdx = 0;
             img.src = CAT_SPRITES.walk[frameIdx];
+
+            /* кот идёт по низу — сгребает снег перед собой */
+            if (typeof window.__plowSnow === 'function') window.__plowSnow(currentX());
         }, 150);
     }
 
