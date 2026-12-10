@@ -1680,6 +1680,15 @@ var CITY_REGIONS = {
     'Орша': 10276
 };
 
+/* код города без учёта регистра и лишних пробелов */
+function cityRegion(name) {
+    var key = String(name || '').trim().toLowerCase();
+    for (var k in CITY_REGIONS) {
+        if (k.toLowerCase() === key) return CITY_REGIONS[k];
+    }
+    return null;
+}
+
 function trafficUrls(region) {
     var direct = 'https://export.yandex.ru/bar/reginfo.xml?region=' + region;
     return [
@@ -2114,8 +2123,9 @@ function saveSettingsFromForm() {
     next.weekDay = Number($('setWeekDay').value);
     next.weekTime = $('setWeekTime').value || '17:00';
     /* сменили город — подставляем его код для пробок */
-    if (next.city !== SETTINGS.city && CITY_REGIONS[next.city]) {
-        next.trafficRegion = CITY_REGIONS[next.city];
+    var autoRegion = cityRegion(next.city);
+    if (next.city !== SETTINGS.city && autoRegion) {
+        next.trafficRegion = autoRegion;
     } else {
         next.trafficRegion = Number($('setTrafficRegion').value) || 10274;
     }
