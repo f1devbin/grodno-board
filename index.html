@@ -688,13 +688,8 @@ function currentSeason() {
     return 'осень';
 }
 
-/* несколько запросов на сезон: берём случайный, чтобы картинки не повторялись */
-var SEASON_QUERIES = {
-    'зима':  ['Grodno snow', 'Hrodna winter', 'Grodno winter', 'Гродно зимой'],
-    'весна': ['Grodno spring', 'Гродно весна'],
-    'лето':  ['Grodno river', 'Grodno park', 'Гродно парк'],
-    'осень': ['Grodno autumn', 'Grodno park']
-};
+/* слова-сезоны для поиска фото */
+var SEASON_WORDS = { 'зима': 'зима', 'весна': 'весна', 'лето': 'лето', 'осень': 'осень' };
 
 /* приметы сезона в названии файла — чтобы пейзаж был «по погоде» */
 var SEASON_KEYWORDS = {
@@ -714,58 +709,72 @@ function getDefaultBg() {
     return DEFAULT_BG;
 }
 
-/* случайное фото Гродно с Викисклада — «всегда разные» и без проблем с лицензиями */
-function fetchOnlineBg() {
-    BG_SEASON = currentSeason();
-    var variants = SEASON_QUERIES[BG_SEASON] || ['Гродно'];
-    var term = variants[Math.floor(Math.random() * variants.length)];
-
+/* один запрос к Викискладу -> список подходящих горизонтальных JPEG */
+function fetchCommons(term) {
     var url = 'https://commons.wikimedia.org/w/api.php?action=query' +
         '&generator=search&gsrsearch=' + encodeURIComponent(term) +
         '&gsrnamespace=6&gsrlimit=50' +
         '&prop=imageinfo&iiprop=url|size|mime&iiurlwidth=1280' +
         '&format=json&origin=*';
 
-    fetch(url, { cache: 'no-store' })
+    return fetch(url, { cache: 'no-store' })
         .then(function (r) { return r.json(); })
         .then(function (d) {
-            var pages = d && d.query && d.query.pages;
-            var cands = [];
-            Object.keys(pages || {}).forEach(function (k) {
+            var pages = (d && d.query && d.query.pages) || {};
+            var out = [];
+            Object.keys(pages).forEach(function (k) {
                 var ii = pages[k].imageinfo && pages[k].imageinfo[0];
                 if (!ii) return;
                 if (ii.mime === 'image/jpeg' && ii.width > ii.height &&
                     ii.width >= 800 && ii.thumburl) {
-                    cands.push({ url: ii.thumburl, title: pages[k].title || '' });
+                    out.push({ url: ii.thumburl, title: pages[k].title || '' });
                 }
             });
-
-            if (!cands.length) {
-                BG_ERR = 'нет подходящих фото';
-                setBg(getDefaultBg(), false);
-                BG_MODE = 'встроенный · нет фото';
-                return;
-            }
-
-            /* сначала те, у кого сезон прямо в названии; если таких нет — любые */
-            var kw = SEASON_KEYWORDS[BG_SEASON];
-            var seasonal = kw ? cands.filter(function (c) { return kw.test(c.title); }) : [];
-            var pool = seasonal.length ? seasonal : cands;
-
-            /* и не повторяем предыдущее фото */
-            var fresh = pool.filter(function (c) { return c.url !== BG_LAST; });
-            if (fresh.length) pool = fresh;
-
-            BG_ERR = null;
-            var pick = pool[Math.floor(Math.random() * pool.length)];
-            BG_LAST = pick.url;
-            setBg('url("' + pick.url + '")', true);
+            return out;
         })
-        .catch(function (e) {
-            BG_ERR = (e && e.message) || 'ошибка';
-            setBg(getDefaultBg(), false);
-            BG_MODE = 'встроенный · сеть недоступна';
+        .catch(function () { return []; });
+}
+
+/* фото выбранного города, по возможности сезонное */
+function fetchOnlineBg() {
+    BG_SEASON = currentSeason();
+    var city = (CONFIG.city && CONFIG.city.name) || 'Гродно';
+    var word = SEASON_WORDS[BG_SEASON] || '';
+
+    /* сначала «город + сезон», потом просто город — объединяем результаты */
+    var terms = [];
+    if (word) terms.push(city + ' ' + word);
+    terms.push(city);
+
+    Promise.all(terms.map(fetchCommons)).then(function (lists) {
+        var seen = {};
+        var cands = [];
+        lists.forEach(function (lst) {
+            lst.forEach(function (c) {
+                if (!seen[c.url]) { seen[c.url] = 1; cands.push(c); }
+            });
         });
+
+        if (!cands.length) {
+            BG_ERR = 'нет фото для «' + city + '»';
+            setBg(getDefaultBg(), false);
+            BG_MODE = 'встроенный · нет фото';
+            return;
+        }
+
+        /* предпочитаем сезонные по названию, но берём и обычные */
+        var kw = SEASON_KEYWORDS[BG_SEASON];
+        var seasonal = kw ? cands.filter(function (c) { return kw.test(c.title); }) : [];
+        var pool = seasonal.length ? seasonal : cands;
+
+        var fresh = pool.filter(function (c) { return c.url !== BG_LAST; });
+        if (fresh.length) pool = fresh;
+
+        BG_ERR = null;
+        var pick = pool[Math.floor(Math.random() * pool.length)];
+        BG_LAST = pick.url;
+        setBg('url("' + pick.url + '")', true);
+    });
 }
 
 function startBackground() {
@@ -1659,6 +1668,18 @@ function initPrecip() {
    поэтому тот же XML тянем через r.jina.ai (он отдаёт ACAO под Origin). */
 var TRAFFIC_REGION = 10274;   /* код города в Яндексе, меняется в настройках */
 
+/* коды городов Яндекса — чтобы пробки шли для выбранного города */
+var CITY_REGIONS = {
+    'Гродно': 10274,
+    'Брест': 153,
+    'Витебск': 154,
+    'Гомель': 155,
+    'Минск': 157,
+    'Могилёв': 158,
+    'Полоцк': 10275,
+    'Орша': 10276
+};
+
 function trafficUrls(region) {
     var direct = 'https://export.yandex.ru/bar/reginfo.xml?region=' + region;
     return [
@@ -2092,7 +2113,14 @@ function saveSettingsFromForm() {
     next.lunchTo = Math.min(24, Math.max(1, Number($('setLunchTo').value) || 24));
     next.weekDay = Number($('setWeekDay').value);
     next.weekTime = $('setWeekTime').value || '17:00';
-    next.trafficRegion = Number($('setTrafficRegion').value) || 10274;
+    /* сменили город — подставляем его код для пробок */
+    if (next.city !== SETTINGS.city && CITY_REGIONS[next.city]) {
+        next.trafficRegion = CITY_REGIONS[next.city];
+    } else {
+        next.trafficRegion = Number($('setTrafficRegion').value) || 10274;
+    }
+    var regInput = $('setTrafficRegion');
+    if (regInput) regInput.value = next.trafficRegion;
 
     var blocks = picked($('setBlocks'));
     BLOCK_CHOICES.forEach(function (b) { next.blocks[b.key] = blocks.indexOf(b.name) !== -1; });
