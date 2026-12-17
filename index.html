@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#070b14">
+<meta name="board-build" content="2026-12-17.2">
 <title>Гродно — табло</title>
 <style>
     /* ---------- база ---------- */
@@ -280,9 +281,8 @@
         70%{transform:translateY(-8px)}
     }
 
-    @media (prefers-reduced-motion: reduce){
-        #cat{display:none}
-    }
+    /* при выключенных анимациях кот не гуляет сам, но в начале часа всё равно
+       выходит и ложится — см. reduceMotion в initCat */
 
     /* ---------- осадки ---------- */
     #precip{position:absolute; inset:0; z-index:6; pointer-events:none; overflow:hidden}
@@ -1452,6 +1452,10 @@ function init() {
     setTimeout(fitStage, 120);
     setTimeout(fitStage, 600);
 
+    /* кота ставим до первого clockTick: если страница открылась ровно
+       в начале часа, часовой выход уже должен быть доступен */
+    if (SETTINGS.blocks.cat !== false) initCat();
+
     renderClock();
     clockTick();
 
@@ -1528,7 +1532,6 @@ function init() {
     initDebug();
     initTraffic();
     initLunch();
-    if (SETTINGS.blocks.cat !== false) initCat();
 
     if (!state.fiat.length) {
         /* пока НБРБ не ответил — показываем честные «—», а не выдуманные курсы */
@@ -2364,7 +2367,7 @@ function initDebug() {
         webp = document.createElement('canvas').toDataURL('image/webp').indexOf('data:image/webp') === 0 ? 'ок' : 'нет';
     } catch (e) { webp = '?'; }
 
-    box.textContent = 'сборка 3.5 · Android ' + andr + ' · Chrome ' + chrom + '\n' +
+    box.textContent = 'сборка ' + (currentBuild() || '—') + ' · Android ' + andr + ' · Chrome ' + chrom + '\n' +
         'экран ' + window.innerWidth + '×' + window.innerHeight +
         ' · видимая ' + (window.visualViewport ? Math.round(window.visualViewport.width) + '×' + Math.round(window.visualViewport.height) : '—') +
         '\nмасштаб ' + stageScale.toFixed(3) +
@@ -2372,7 +2375,8 @@ function initDebug() {
         ' · fetch ' + (window.fetch ? 'да' : 'нет') +
         ' · xhr ' + (window.XMLHttpRequest ? 'да' : 'нет') +
         '\nфон: ' + BG_MODE + (BG_SEASON ? ' (' + BG_SEASON + ')' : '') + (BG_ERR ? ' · ' + BG_ERR : '') +
-        '\nзвук: ' + (purr.playing ? 'мурчит' : 'молчит') + ' · ' + (purr.buffer ? 'запись' : 'нет буфера');
+        '\nзвук: ' + (purr.playing ? 'мурчит' : 'молчит') + ' · ' + (purr.buffer ? 'запись' : 'нет буфера') +
+        '\nкот: ' + (window.__catMode || (SETTINGS.blocks.cat === false ? 'выключен в настройках' : 'не запущен'));
     document.getElementById('stage').appendChild(box);
 }
 
@@ -2433,14 +2437,19 @@ function hourlyPurr(nowMs) {
     if (key === lastHourPurr) return false;
 
     var d = new Date(t);
-    if (d.getUTCMinutes() !== 0 || d.getUTCSeconds() !== 0) return false;
+    /* небольшой допуск на первые секунды часа: на Android таймер может
+       проснуться в 00:00:01–00:00:05, и раньше мурчание терялось */
+    if (d.getUTCMinutes() !== 0 || d.getUTCSeconds() > 5) return false;
 
     lastHourPurr = key;
 
     /* если кот на экране умеет выходить — показываем его по центру,
        иначе просто мурчим */
-    if (typeof window.__catHourly === 'function') window.__catHourly();
-    else purrOnce();
+    if (typeof window.__catHourly === 'function') {
+        if (window.__catHourly() === false) purrOnce();
+    } else {
+        purrOnce();
+    }
 
     return true;
 }
@@ -2508,7 +2517,8 @@ function initCat() {
     var el = $('cat');
     var img = $('catImg');
     if (!el || !img) return;
-    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    var reduceMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    window.__catMode = reduceMotion ? 'в час без анимаций' : 'активен';
 
     var W = CONFIG.ui.designW;
     var CAT_W = 260;
@@ -2516,6 +2526,7 @@ function initCat() {
     var busy = false;
     var walkTimer = null;
     var frameIdx = 0;
+    var generation = 0;      /* номер сценария: старые цепочки wait() не должны мешать новым */
     var POSES = ['idle', 'walk', 'sit', 'stretch', 'lie'];
 
     /* предзагрузка — чтобы смена кадров не мигала */
@@ -2535,6 +2546,7 @@ function initCat() {
     /* клик по коту: он ложится, мурчит и уходит */
     function lieAndPurr() {
         if (catScript) return;
+        var g = ++generation;
 
         busy = false;
         catScript = true;
@@ -2548,17 +2560,23 @@ function initCat() {
 
         wait(5300)                           /* ровно столько длится мурчание */
             .then(function () {
+                if (g !== generation) return null;
                 setPose('idle');
                 var exitX = curX > W / 2 ? W + 20 : -CAT_W - 20;
                 setFacing(exitX > 0 ? 1 : -1);
-                return wait(220).then(function () { return goTo(exitX, 260); });
+                return wait(220).then(function () {
+                    if (g !== generation) return null;
+                    return goTo(exitX, 260, g);
+                });
             })
             .then(function () {
+                if (g !== generation) return null;
                 stopWalk();
                 el.classList.remove('is-visible');
                 return wait(600);
             })
             .then(function () {
+                if (g !== generation) return null;
                 catScript = false;
                 setTimeout(cycle, rand(20000, 55000));
             });
@@ -2615,20 +2633,24 @@ function initCat() {
     /* спрайты нарисованы мордой влево: dir = 1 (вправо) — отражаем */
     function setFacing(dir) { el.classList.toggle('is-flip', dir === 1); }
 
-    function goTo(x, speed) {
+    function goTo(x, speed, token) {
         var dur = Math.max(700, Math.abs(x - curX) / speed * 1000);
         el.classList.remove('is-sitting', 'is-stretch', 'is-hopping', 'is-lying');
         el.style.transition = 'transform ' + dur + 'ms linear, opacity .6s ease';
         place(x);
         curX = x;
         startWalk();
-        return wait(dur).then(function () { stopWalk(); setPose('idle'); });
+        return wait(dur).then(function () {
+            if (token !== undefined && token !== generation) return;
+            stopWalk(); setPose('idle');
+        });
     }
 
-    function act(kind, pose, ms) {
+    function act(kind, pose, ms, token) {
         el.classList.add(kind);
         setPose(pose);
         return wait(ms).then(function () {
+            if (token !== undefined && token !== generation) return;
             el.classList.remove(kind);
             setPose('idle');
         });
@@ -2637,7 +2659,8 @@ function initCat() {
     var catScript = false;   /* включён часовой выход кота */
 
     function cycle() {
-        if (busy || catScript) return;
+        if (reduceMotion || busy || catScript) return;
+        var g = ++generation;
         busy = true;
 
         var dir = Math.random() < 0.5 ? 1 : -1;
@@ -2660,94 +2683,267 @@ function initCat() {
         var targetX = dir === 1 ? Math.min(W - CAT_W - 60, depth) : Math.max(CAT_W + 60, W - depth);
 
         wait(400)
-            .then(function () { if (catScript) return null; return goTo(targetX, speed); })
             .then(function () {
-                if (catScript) { busy = false; return null; }
+                if (g !== generation) return null;
+                return goTo(targetX, speed, g);
+            })
+            .then(function () {
+                if (g !== generation) return null;
                 var r = Math.random();
-                if (r < 0.34) return act('is-sitting', 'sit', rand(2500, 6000));
-                if (r < 0.52) return act('is-stretch', 'stretch', 1800);
-                if (r < 0.70) return act('is-lying', 'lie', rand(4000, 8000));
-                if (r < 0.86) return act('is-hopping', 'idle', 950).then(function () { return wait(400); });
+                if (r < 0.34) return act('is-sitting', 'sit', rand(2500, 6000), g);
+                if (r < 0.52) return act('is-stretch', 'stretch', 1800, g);
+                if (r < 0.70) return act('is-lying', 'lie', rand(4000, 8000), g);
+                if (r < 0.86) return act('is-hopping', 'idle', 950, g).then(function () {
+                    if (g !== generation) return null;
+                    return wait(400);
+                });
                 return wait(rand(500, 1200));
             })
             .then(function () {
-                if (catScript) { busy = false; return null; }
+                if (g !== generation) return null;
                 if (Math.random() < 0.3) {
                     dir = -dir;
                     setFacing(dir);
                     return wait(250).then(function () {
+                        if (g !== generation) return null;
                         var back = dir === 1
                             ? Math.min(W - CAT_W - 40, curX + rand(150, 420))
                             : Math.max(40, curX - rand(150, 420));
-                        return goTo(back, speed);
+                        return goTo(back, speed, g);
                     });
                 }
             })
             .then(function () {
-                if (catScript) { busy = false; return null; }
+                if (g !== generation) return null;
                 var exitX = dir === 1 ? W + 20 : -CAT_W - 20;
-                return goTo(exitX, speed).then(function () {
+                return goTo(exitX, speed, g).then(function () {
+                    if (g !== generation) return null;
                     stopWalk();
                     el.classList.remove('is-visible');
                     return wait(700);
                 });
             })
             .then(function () {
+                if (g !== generation) return null;
                 busy = false;
                 if (catScript) return;
                 setTimeout(cycle, rand(20000, 55000));
             });
     }
 
-    /* часовой выход: кот идёт в центр, садится, мурчит и уходит */
+    /* часовой выход: кот идёт в центр, ложится, мурчит и уходит.
+       При выключенных анимациях он появляется по центру сразу, без ходьбы */
     function hourlyScene() {
-        if (catScript) return;
+        if (catScript) return false;
+        var g = ++generation;
 
         busy = false;
         catScript = true;
 
-        el.classList.remove('is-sitting', 'is-stretch', 'is-hopping', 'is-lying');
+        el.classList.remove('is-walking', 'is-sitting', 'is-stretch', 'is-hopping', 'is-lying');
         stopWalk();
         setPose('idle');
         setFacing(1);
 
-        var startX = -CAT_W - 10;
-        el.style.transition = 'none';
-        place(startX);
-        curX = startX;
-        void el.offsetWidth;
-        el.style.transition = 'opacity .6s ease';
-        el.classList.add('is-visible');
-
         var centerX = Math.round(W / 2);
+        var arrive;
 
-        wait(350)
-            .then(function () { return goTo(centerX, 320); })
+        if (reduceMotion) {
+            el.style.transition = 'none';
+            place(centerX);
+            curX = centerX;
+            void el.offsetWidth;
+            el.style.transition = 'opacity .6s ease';
+            el.classList.add('is-visible');
+            arrive = wait(350);
+        } else {
+            var startX = -CAT_W - 10;
+            el.style.transition = 'none';
+            place(startX);
+            curX = startX;
+            void el.offsetWidth;
+            el.style.transition = 'opacity .6s ease';
+            el.classList.add('is-visible');
+            arrive = wait(350).then(function () {
+                if (g !== generation) return null;
+                return goTo(centerX, 320, g);
+            });
+        }
+
+        arrive
             .then(function () {
+                if (g !== generation) return null;
                 setPose('lie');                 /* лёг по центру */
                 purrOnce();                     /* и мурчит пять секунд */
                 return wait(5300);
             })
             .then(function () {
+                if (g !== generation) return null;
                 setPose('idle');
+                if (reduceMotion) {
+                    el.classList.remove('is-visible');
+                    return wait(700);
+                }
                 setFacing(-1);                  /* развернулся и уходит влево */
                 return wait(250);
             })
-            .then(function () { return goTo(-CAT_W - 40, 300); })
             .then(function () {
+                if (g !== generation) return null;
+                if (reduceMotion) return null;
+                return goTo(-CAT_W - 40, 300, g);
+            })
+            .then(function () {
+                if (g !== generation) return null;
                 stopWalk();
                 el.classList.remove('is-visible');
                 return wait(700);
             })
             .then(function () {
+                if (g !== generation) return null;
                 catScript = false;
-                setTimeout(cycle, rand(20000, 55000));
+                if (!reduceMotion) setTimeout(cycle, rand(20000, 55000));
             });
+
+        return true;
     }
 
     window.__catHourly = hourlyScene;
+    window.__catBusy = function () { return catScript || purr.playing; };
 
-    setTimeout(cycle, 9000);
+    if (!reduceMotion) setTimeout(cycle, 9000);
+}
+
+/* ------------------------- автообновление ------------------------- */
+/* Устройство с открытым адресом GitHub Pages раз в минуту сверяет метку
+   сборки в исходном index.html. Если файл обновили — страница сама
+   перезагружается (с обходом кэша), но не во время мурчания/настроек. */
+var UPDATE = {
+    everyMs: 60 * 1000,
+    busy: false,
+    pending: false,
+    build: '',
+    fingerprint: '',
+    validator: '',
+    waitTimer: null
+};
+
+function currentBuild() {
+    var m = document.querySelector ? document.querySelector('meta[name="board-build"]') : null;
+    return m ? (m.getAttribute('content') || '') : '';
+}
+
+function buildFromHtml(text) {
+    if (!text) return '';
+    var m = text.match(/<meta\s+name=["']board-build["']\s+content=["']([^"']+)["']/i) ||
+            text.match(/<meta\s+content=["']([^"']+)["']\s+name=["']board-build["']/i);
+    return m ? m[1] : '';
+}
+
+function textFingerprint(s) {
+    var h = 5381;
+    for (var i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0;
+    return s.length + ':' + h;
+}
+
+function updateSafeToReload() {
+    if (document.visibilityState && document.visibilityState !== 'visible') return false;
+    if (window.__catBusy && window.__catBusy()) return false;
+    if (purr.playing) return false;
+    var panel = $('settings');
+    if (panel && panel.classList.contains('is-on')) return false;
+    /* не обрываем часовое мурчание в первые секунды часа */
+    try {
+        var d = new Date(Date.now() + MINSK_OFFSET);
+        if (d.getUTCMinutes() === 0 && d.getUTCSeconds() < 25) return false;
+    } catch (e) {}
+    return true;
+}
+
+function tryReloadForUpdate() {
+    if (!UPDATE.pending) return;
+    if (!updateSafeToReload()) {
+        if (!UPDATE.waitTimer) {
+            UPDATE.waitTimer = setTimeout(function () {
+                UPDATE.waitTimer = null;
+                tryReloadForUpdate();
+            }, 5000);
+        }
+        return;
+    }
+    UPDATE.pending = false;
+    var target = location.pathname + '?v=' + encodeURIComponent(UPDATE.build || String(Date.now())) +
+        '&t=' + Date.now() + (location.hash || '');
+    location.replace(target);
+}
+
+function handleUpdateCheck(text, etag, lastMod) {
+    var cur = currentBuild();
+    var fresh = buildFromHtml(text);
+    var fp = textFingerprint(String(text || '').slice(0, 2048));
+    var validator = (etag || '') + '|' + (lastMod || '');
+    var changed = false;
+
+    if (fresh && cur && fresh !== cur) changed = true;
+    /* запасные случаи: файл изменили, не поправив метку сборки */
+    else if (UPDATE.fingerprint && fp !== UPDATE.fingerprint) changed = true;
+    else if (validator !== '|' && UPDATE.validator && validator !== UPDATE.validator) changed = true;
+
+    UPDATE.fingerprint = fp;
+    if (validator !== '|') UPDATE.validator = validator;
+
+    if (changed) {
+        UPDATE.pending = true;
+        UPDATE.build = fresh || String(Date.now());
+        tryReloadForUpdate();
+    }
+}
+
+function checkUpdate() {
+    if (location.protocol !== 'http:' && location.protocol !== 'https:') return;
+    if (UPDATE.busy) return;
+    UPDATE.busy = true;
+    var url = location.pathname + '?_upd=' + Date.now();
+
+    /* берём только начало файла (метка сборки в <head>) + ETag:
+       трафик ~2 КБ в минуту, а не весь файл на 600 КБ */
+    if (window.fetch) {
+        fetch(url, {
+            cache: 'no-store',
+            headers: { 'Range': 'bytes=0-2047' }
+        }).then(function (r) {
+            if (!r.ok) throw new Error('http ' + r.status);
+            var etag = r.headers && r.headers.get ? (r.headers.get('etag') || '') : '';
+            var lm = r.headers && r.headers.get ? (r.headers.get('last-modified') || '') : '';
+            return r.text().then(function (text) {
+                return { text: text, etag: etag, lm: lm };
+            });
+        }).then(function (o) {
+            UPDATE.busy = false;
+            handleUpdateCheck(o.text, o.etag, o.lm);
+        }, function () {
+            UPDATE.busy = false;
+        });
+    } else {
+        fetchWithTimeout(url, 8000).then(function (text) {
+            UPDATE.busy = false;
+            handleUpdateCheck(text, '', '');
+        }, function () {
+            UPDATE.busy = false;
+        });
+    }
+}
+
+function initAutoUpdate() {
+    if (location.protocol !== 'http:' && location.protocol !== 'https:') return;
+    setTimeout(checkUpdate, 4000);
+    setInterval(checkUpdate, UPDATE.everyMs);
+    document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState === 'visible') {
+            checkUpdate();
+            if (UPDATE.pending) tryReloadForUpdate();
+        }
+    });
+    window.addEventListener('online', function () { checkUpdate(); });
 }
 
 /* запуск с перехватом ошибок: если что-то не поддержал старый WebView,
@@ -2756,6 +2952,7 @@ function boot() {
     try {
         applySettings(readSettings());
         init();
+        initAutoUpdate();
     } catch (e) {
         var st = document.getElementById('statusText');
         var box = document.getElementById('status');
