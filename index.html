@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#070b14">
-<meta name="board-build" content="2026-12-17.3">
+<meta name="board-build" content="2026-12-17.4">
 <title>Гродно — табло</title>
 <style>
     /* ---------- база ---------- */
@@ -1757,15 +1757,12 @@ function parseTraffic(text) {
                 return { ok: false };
             }
             var entry = regions[String(TRAFFIC_REGION)] || {};
-            /* снимок старше трёх часов считаем недостоверным */
-            if (d.updated && (Date.now() - Number(d.updated) > 3 * 3600 * 1000)) {
-                return { ok: false };
-            }
+            var updated = Number(d.updated) || 0;
             if (typeof entry.level === 'number' && entry.level >= 0 && entry.level <= 10) {
-                return { ok: true, level: entry.level };
+                return { ok: true, level: entry.level, updated: updated };
             }
             if (entry.error) return { ok: false };
-            if (entry.level === null) return { ok: true, level: null };
+            if (entry.level === null) return { ok: true, level: null, updated: updated };
             return { ok: false };
         } catch (e) {
             return { ok: false };
@@ -1890,7 +1887,9 @@ function fetchTraffic(timeoutMs) {
                 return Promise.reject(new Error('ответ без уровня'));
             }
             TRAFFIC.src = i;
-            return res.level;
+            /* для снимка traffic.json берём время его обновления, чтобы
+               старый снимок честно помечался как «устарело» */
+            return { level: res.level, at: res.updated || Date.now() };
         }, function (e) {
             TRAFFIC.err = (e && e.message) || 'ошибка';
             return next();
@@ -1910,11 +1909,14 @@ function loadTraffic() {
     TRAFFIC.urls = trafficUrls(TRAFFIC_REGION);
 
     fetchTraffic(6000)
-        .then(function (lv) {
+        .then(function (res) {
             TRAFFIC.busy = false;
-            if (lv === null || lv === undefined) throw new Error(TRAFFIC.err || 'нет данных');
+            if (!res || res.level === null || res.level === undefined) {
+                throw new Error(TRAFFIC.err || 'нет данных');
+            }
+            var lv = res.level;
             TRAFFIC.last = lv;
-            TRAFFIC.at = Date.now();
+            TRAFFIC.at = res.at || Date.now();
             TRAFFIC.err = null;
             TRAFFIC.retryUsed = false;
             saveCache({ traffic: lv, trafficAt: TRAFFIC.at, trafficRegion: TRAFFIC_REGION });

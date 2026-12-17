@@ -1,4 +1,4 @@
-name: Пробки — снимок для GitHub Pages
+name: Traffic snapshot
 
 on:
   schedule:
@@ -69,7 +69,7 @@ jobs:
                   old = None
           same = bool(old) and old.get('regions') == out['regions']
           fresh = bool(old) and isinstance(old.get('updated'), (int, float)) and \
-              time.time() * 1000 - old['updated'] < 55 * 60 * 1000
+              time.time() * 1000 - old['updated'] < 30 * 60 * 1000
           if same and fresh:
               print('без изменений, снимок свежий — пропускаем')
           else:
