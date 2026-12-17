@@ -1690,33 +1690,90 @@ function cityRegion(name) {
 }
 
 function trafficUrls(region) {
-    var direct = 'https://export.yandex.ru/bar/reginfo.xml?region=' + region;
-    return [
-        'traffic?region=' + region,          /* локальный serve.py (тот же origin, всегда работает) */
-        direct,
-        'https://r.jina.ai/' + direct,
-        'https://api.allorigins.win/raw?url=' + encodeURIComponent(direct)
-    ];
+    var stamp = Date.now();
+    var direct = 'https://export.yandex.ru/bar/reginfo.xml?region=' + region + '&_=' + stamp;
+    var urls = [];
+    var proto = location.protocol;
+    var host = location.hostname || '';
+    var isWeb = (proto === 'http:' || proto === 'https:');
+
+    /* локальный serve.py (тот же origin). На GitHub Pages такого пути нет —
+       запрос туда вернул бы 404, поэтому не тратим на него время */
+    if (isWeb && !/\.github\.io$/i.test(host)) {
+        urls.push('traffic?region=' + region + '&_=' + stamp);
+    }
+
+    /* снимок пробок, который обновляет GitHub Action: тот же origin,
+       поэтому работает на Android и на GitHub Pages без прокси */
+    if (isWeb) urls.push('traffic.json?_=' + stamp);
+
+    urls.push(direct);
+    urls.push('https://r.jina.ai/' + direct);
+    urls.push('https://api.allorigins.win/raw?url=' + encodeURIComponent(direct));
+    urls.push('https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(direct));
+    return urls;
 }
 
 var TRAFFIC = {
-    /* несколько путей к одному и тому же XML: если один недоступен
+    /* несколько путей к одним и тем же данным: если один недоступен
        с конкретной сети или устройства — пробуем следующий */
     urls: trafficUrls(TRAFFIC_REGION),
     everyMs: 15 * 60 * 1000,
     retryUsed: false,          /* одна повторная попытка после ошибки */
+    retryTimer: null,
+    busy: false,
+    triedAt: 0,                /* когда последний раз начинали загрузку */
     last: null,
+    at: null,
     err: null,
     src: null
 };
 
-function parseTrafficLevel(text) {
-    if (!text) return null;
+/* true — ответ настоящий, но уровня в нём нет (у Яндекса нет пробок для города);
+   false — это не тот ответ (ошибка прокси, HTML 404 и т.п.), пробуем дальше */
+function parseTraffic(text) {
+    if (!text) return { ok: false };
+    var trimmed = String(text).replace(/^\s+/, '');
+
+    if (trimmed.charAt(0) === '{') {
+        try {
+            var d = JSON.parse(trimmed);
+            var regions = d && d.regions;
+            if (!regions || !Object.prototype.hasOwnProperty.call(regions, String(TRAFFIC_REGION))) {
+                return { ok: false };
+            }
+            var entry = regions[String(TRAFFIC_REGION)] || {};
+            /* снимок старше трёх часов считаем недостоверным */
+            if (d.updated && (Date.now() - Number(d.updated) > 3 * 3600 * 1000)) {
+                return { ok: false };
+            }
+            if (typeof entry.level === 'number' && entry.level >= 0 && entry.level <= 10) {
+                return { ok: true, level: entry.level };
+            }
+            if (entry.error) return { ok: false };
+            if (entry.level === null) return { ok: true, level: null };
+            return { ok: false };
+        } catch (e) {
+            return { ok: false };
+        }
+    }
+
     var m = text.match(/<level>\s*(\d{1,2})\s*<\/level>/);
     if (!m) m = text.match(/(\d{1,2})\s+(?:green|yellow|red)\s+\d{9,11}/);
-    if (!m) return null;
-    var lv = parseInt(m[1], 10);
-    return (lv >= 0 && lv <= 10) ? lv : null;
+    if (m) {
+        var lv = parseInt(m[1], 10);
+        return { ok: true, level: (lv >= 0 && lv <= 10) ? lv : null };
+    }
+    /* валидный XML Яндекса, но без <level> — например, пустой <traffic/> */
+    if (/<info\b|<region\b|<reginfo\b/i.test(text)) {
+        return { ok: true, level: null };
+    }
+    return { ok: false };
+}
+
+function parseTrafficLevel(text) {
+    var res = parseTraffic(text);
+    return res.ok ? res.level : null;
 }
 
 var TRAFFIC_WORDS = ['свободно', 'свободно', 'свободно', 'легко', 'легко',
@@ -1745,14 +1802,27 @@ function renderTraffic(lv) {
     el.classList.toggle('is-stale', !!stale);
 
     if (bar) bar.style.width = Math.max(4, lv * 10) + '%';
-    if (st) st.textContent = stale ? 'устарело' : (TRAFFIC_WORDS[lv] || '');
+    if (st) {
+        st.textContent = TRAFFIC.err ? (stale ? 'устарело' : 'нет связи')
+            : (stale ? 'устарело' : (TRAFFIC_WORDS[lv] || ''));
+    }
 }
 
 /* XHR вместо fetch: на старых WebView fetch бывает без AbortController
-   и запрос висит бесконечно, а у XHR есть собственный таймаут */
+   и запрос висит бесконечно, а у XHR есть собственный таймаут.
+   Плюс страховочный таймер: на некоторых Android WebView x.timeout не срабатывает */
 function fetchWithTimeout(url, timeoutMs) {
     return new Promise(function (resolve, reject) {
         var x;
+        var done = false;
+        var guard = null;
+
+        function finish(fn, value) {
+            if (done) return;
+            done = true;
+            if (guard) { clearTimeout(guard); guard = null; }
+            fn(value);
+        }
 
         try {
             x = new XMLHttpRequest();
@@ -1765,14 +1835,21 @@ function fetchWithTimeout(url, timeoutMs) {
             x.open('GET', url, true);
             x.timeout = timeoutMs;
             x.onload = function () {
-                if (x.status >= 200 && x.status < 300) resolve(x.responseText);
-                else reject(new Error('http ' + x.status));
+                if (x.status >= 200 && x.status < 300) finish(resolve, x.responseText);
+                else finish(reject, new Error('http ' + x.status));
             };
-            x.onerror = function () { reject(new Error('сеть')); };
-            x.ontimeout = function () { reject(new Error('таймаут')); };
+            x.onerror = function () { finish(reject, new Error('сеть')); };
+            x.ontimeout = function () { finish(reject, new Error('таймаут')); };
+            x.onabort = function () { finish(reject, new Error('таймаут')); };
+
+            guard = setTimeout(function () {
+                try { x.abort(); } catch (e) {}
+                finish(reject, new Error('таймаут'));
+            }, timeoutMs + 1000);
+
             x.send();
         } catch (e) {
-            reject(e);
+            finish(reject, e);
         }
     });
 }
@@ -1788,13 +1865,18 @@ function fetchTraffic(timeoutMs) {
         var url = TRAFFIC.urls[i++];
 
         return fetchWithTimeout(url, timeoutMs).then(function (text) {
-            var lv = parseTrafficLevel(text);
-            if (lv === null) {
+            var res = parseTraffic(text);
+            if (!res.ok) {
                 TRAFFIC.err = 'ответ без уровня';
                 return next();
             }
+            if (res.level === null) {
+                /* ответ достоверный, но у Яндекса нет пробок для этого региона */
+                TRAFFIC.err = 'ответ без уровня';
+                return Promise.reject(new Error('ответ без уровня'));
+            }
             TRAFFIC.src = i;
-            return lv;
+            return res.level;
         }, function (e) {
             TRAFFIC.err = (e && e.message) || 'ошибка';
             return next();
@@ -1805,18 +1887,28 @@ function fetchTraffic(timeoutMs) {
 }
 
 function loadTraffic() {
+    if (TRAFFIC.busy) return;
+    TRAFFIC.busy = true;
+    TRAFFIC.triedAt = Date.now();
+    if (TRAFFIC.retryTimer) { clearTimeout(TRAFFIC.retryTimer); TRAFFIC.retryTimer = null; }
+
+    /* адреса собираем заново: метка времени не даёт браузеру отдать старый кэш */
+    TRAFFIC.urls = trafficUrls(TRAFFIC_REGION);
+
     fetchTraffic(6000)
         .then(function (lv) {
+            TRAFFIC.busy = false;
             if (lv === null || lv === undefined) throw new Error(TRAFFIC.err || 'нет данных');
             TRAFFIC.last = lv;
             TRAFFIC.at = Date.now();
             TRAFFIC.err = null;
             TRAFFIC.retryUsed = false;
-            saveCache({ traffic: lv, trafficAt: TRAFFIC.at });
+            saveCache({ traffic: lv, trafficAt: TRAFFIC.at, trafficRegion: TRAFFIC_REGION });
             renderTraffic(lv);
             if (window.__trafficDebug) window.__trafficDebug(lv, null);
         })
         .catch(function (e) {
+            TRAFFIC.busy = false;
             TRAFFIC.err = (e && e.message) || 'ошибка';
             renderTraffic(TRAFFIC.last);
 
@@ -1829,9 +1921,23 @@ function loadTraffic() {
             /* единственная повторная попытка через минуту, дальше — только через 15 минут */
             if (!TRAFFIC.retryUsed) {
                 TRAFFIC.retryUsed = true;
-                setTimeout(loadTraffic, 60 * 1000);
+                TRAFFIC.retryTimer = setTimeout(function () {
+                    TRAFFIC.retryTimer = null;
+                    loadTraffic();
+                }, 60 * 1000);
             }
         });
+}
+
+/* Android/мобильные браузеры усыпляют таймеры в фоне; когда экран снова
+   включили, проверяем, не устарели ли пробки, и обновляем при необходимости */
+function trafficRefresh(force) {
+    if (document.visibilityState && document.visibilityState !== 'visible') return;
+    var age = Date.now() - (TRAFFIC.triedAt || 0);
+    if (force || age >= TRAFFIC.everyMs) {
+        TRAFFIC.retryUsed = false;
+        loadTraffic();
+    }
 }
 
 function initTraffic() {
@@ -1846,27 +1952,33 @@ function initTraffic() {
         return;
     }
 
+    /* кэш показываем только для того же региона — иначе после смены города
+       на экране оставались бы пробки предыдущего города */
     var cached = loadCache();
-    if (cached && typeof cached.traffic === 'number') {
+    if (cached && typeof cached.traffic === 'number' && cached.trafficRegion === TRAFFIC_REGION) {
         TRAFFIC.last = cached.traffic;
         TRAFFIC.at = cached.trafficAt || null;
         renderTraffic(cached.traffic);
     } else {
+        TRAFFIC.last = null;
+        TRAFFIC.at = null;
         var st = $('trafficState');
         if (st) st.textContent = 'обновление…';
     }
 
     loadTraffic();
 
-    /* каждые 15 минут — новый цикл: одна попытка плюс право на повтор */
-    setInterval(function () {
-        TRAFFIC.retryUsed = false;
-        loadTraffic();
-    }, TRAFFIC.everyMs);
-
+    /* раз в минуту: обновить притухание старого значения и, если 15 минут
+       прошли (а таймер в фоне мог не сработать), запустить новую загрузку */
     setInterval(function () {
         if (TRAFFIC.last !== null && TRAFFIC.last !== undefined) renderTraffic(TRAFFIC.last);
+        trafficRefresh(false);
     }, 60 * 1000);
+
+    document.addEventListener('visibilitychange', function () { trafficRefresh(false); });
+    window.addEventListener('focus', function () { trafficRefresh(false); });
+    window.addEventListener('pageshow', function () { trafficRefresh(false); });
+    window.addEventListener('online', function () { trafficRefresh(true); });
 }
 
 /* ------------------------- настройки ------------------------- */
