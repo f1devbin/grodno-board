@@ -2,7 +2,12 @@ name: Пробки — снимок для GitHub Pages
 
 on:
   schedule:
-    - cron: '*/15 * * * *'
+    - cron: '*/5 * * * *'
+  push:
+    branches: [ main ]
+    paths:
+      - 'index.html'
+      - '.github/workflows/traffic.yml'
   workflow_dispatch:
 
 permissions:
