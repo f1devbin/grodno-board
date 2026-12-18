@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#070b14">
-<meta name="board-build" content="2026-12-18.2">
+<meta name="board-build" content="2026-12-18.3">
 <title>Гродно — табло</title>
 <style>
     /* ---------- база ---------- */
@@ -489,8 +489,8 @@
         padding:10px 18px; border-top:1px solid rgba(120,180,255,.16);
     }
     /* оболочка: табло в iframe, чтобы автообновление не выходило из полного экрана */
-    #boardFrame{position:fixed; inset:0; width:100%; height:100%; border:0; background:#000; z-index:1}
-    #fsOverlay{position:fixed; inset:0; z-index:2; background:transparent; display:none}
+    #boardFrame{position:fixed; inset:0; width:100%; height:100%; border:0; background:#000; z-index:1000}
+    #fsOverlay{position:fixed; inset:0; z-index:1001; background:transparent; display:none}
 </style>
 </head>
 <body>
@@ -3060,6 +3060,11 @@ function isShellMode() {
 }
 
 function initShell() {
+    /* прячем статичную разметку табло в верхнем документе: она нужна только
+       внутри iframe, иначе её элементы с большим z-index просвечивают поверх */
+    var old = Array.prototype.slice.call(document.body.children);
+    old.forEach(function (el) { el.style.display = 'none'; });
+
     var frame = document.createElement('iframe');
     frame.id = 'boardFrame';
     frame.setAttribute('allow', 'fullscreen; autoplay');
