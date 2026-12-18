@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#070b14">
-<meta name="board-build" content="2026-12-17.4">
+<meta name="board-build" content="2026-12-18.1">
 <title>Гродно — табло</title>
 <style>
     /* ---------- база ---------- */
@@ -672,7 +672,7 @@
 'use strict';
 /* ------------------------- фон ------------------------- */
 /* Встроенный фон — зимний пейзаж (в CSS как --bg).
-   «Фото из сети» подменяет его случайным стимпанк-фоном с Викисклада. */
+   «Фото из сети» подменяет его случайным стимпанк-фоном с Wallhaven. */
 
 var DEFAULT_BG = null;     /* встроенный фон из CSS */
 var BG_MODE = 'встроенный'; /* встроенный / сетевой — для отладки */
@@ -709,83 +709,145 @@ function getDefaultBg() {
     return DEFAULT_BG;
 }
 
-/* один запрос к Викискладу -> список подходящих горизонтальных JPEG */
-function commonsList(apiQuery) {
-    var url = 'https://commons.wikimedia.org/w/api.php?action=query' + apiQuery +
-        '&prop=imageinfo&iiprop=url|size|mime&iiurlwidth=1920' +
-        '&format=json&origin=*';
+/* Стимпанк-обои с Wallhaven: отобраны general/SFW, 16:9, 1920+ px,
+   файлы до ~1.5 МБ. Картинки грузятся прямо в CSS-фон, без CORS. */
+var STEAMPUNK_BG = [
+    'https://w.wallhaven.cc/full/1q/wallhaven-1q218w.jpg',
+    'https://w.wallhaven.cc/full/d8/wallhaven-d869dg.jpg',
+    'https://w.wallhaven.cc/full/x6/wallhaven-x6112o.jpg',
+    'https://w.wallhaven.cc/full/zm/wallhaven-zm5wrv.jpg',
+    'https://w.wallhaven.cc/full/5w/wallhaven-5wrk19.jpg',
+    'https://w.wallhaven.cc/full/r2/wallhaven-r2j27m.jpg',
+    'https://w.wallhaven.cc/full/r2/wallhaven-r2q977.jpg',
+    'https://w.wallhaven.cc/full/vg/wallhaven-vg961l.jpg',
+    'https://w.wallhaven.cc/full/2e/wallhaven-2e8wgy.jpg',
+    'https://w.wallhaven.cc/full/ey/wallhaven-ey7wyo.jpg',
+    'https://w.wallhaven.cc/full/j5/wallhaven-j53k6q.jpg',
+    'https://w.wallhaven.cc/full/lm/wallhaven-lmmypr.jpg',
+    'https://w.wallhaven.cc/full/j5/wallhaven-j58mew.jpg',
+    'https://w.wallhaven.cc/full/76/wallhaven-76dwl9.jpg',
+    'https://w.wallhaven.cc/full/yj/wallhaven-yj15ml.png',
+    'https://w.wallhaven.cc/full/8x/wallhaven-8xy7xo.jpg',
+    'https://w.wallhaven.cc/full/5d/wallhaven-5d8wy8.jpg',
+    'https://w.wallhaven.cc/full/76/wallhaven-76xdyo.jpg',
+    'https://w.wallhaven.cc/full/od/wallhaven-od7kz7.jpg',
+    'https://w.wallhaven.cc/full/6q/wallhaven-6qe9v7.jpg',
+    'https://w.wallhaven.cc/full/gj/wallhaven-gj13od.jpg',
+    'https://w.wallhaven.cc/full/j8/wallhaven-j8l6my.jpg',
+    'https://w.wallhaven.cc/full/lq/wallhaven-lqdlkl.jpg',
+    'https://w.wallhaven.cc/full/5d/wallhaven-5d3mz7.jpg',
+    'https://w.wallhaven.cc/full/gj/wallhaven-gjdwjq.jpg',
+    'https://w.wallhaven.cc/full/j8/wallhaven-j8ypqw.jpg',
+    'https://w.wallhaven.cc/full/yj/wallhaven-yj263x.jpg',
+    'https://w.wallhaven.cc/full/vm/wallhaven-vmdjvm.jpg',
+    'https://w.wallhaven.cc/full/zx/wallhaven-zxd91o.jpg',
+    'https://w.wallhaven.cc/full/lq/wallhaven-lq2r6r.jpg',
+    'https://w.wallhaven.cc/full/zx/wallhaven-zx551o.jpg',
+    'https://w.wallhaven.cc/full/3k/wallhaven-3k5mm9.jpg',
+    'https://w.wallhaven.cc/full/95/wallhaven-95om6w.jpg',
+    'https://w.wallhaven.cc/full/qd/wallhaven-qd9e3d.jpg',
+    'https://w.wallhaven.cc/full/x1/wallhaven-x15w2d.jpg',
+    'https://w.wallhaven.cc/full/3k/wallhaven-3ko5j9.jpg',
+    'https://w.wallhaven.cc/full/4x/wallhaven-4xxzll.jpg',
+    'https://w.wallhaven.cc/full/nr/wallhaven-nrkz5w.jpg',
+    'https://w.wallhaven.cc/full/4v/wallhaven-4v8lzp.jpg',
+    'https://w.wallhaven.cc/full/0w/wallhaven-0wz8g6.jpg',
+    'https://w.wallhaven.cc/full/0j/wallhaven-0jg1dm.jpg',
+    'https://w.wallhaven.cc/full/0p/wallhaven-0pek33.jpg',
+    'https://w.wallhaven.cc/full/48/wallhaven-48y7q2.jpg',
+    'https://w.wallhaven.cc/full/4o/wallhaven-4oq6v9.jpg',
+    'https://w.wallhaven.cc/full/0w/wallhaven-0wjvmq.jpg',
+    'https://w.wallhaven.cc/full/nr/wallhaven-nree5q.jpg',
+    'https://w.wallhaven.cc/full/nk/wallhaven-nkd1g1.jpg',
+    'https://w.wallhaven.cc/full/01/wallhaven-012kk9.jpg',
+    'https://w.wallhaven.cc/full/n6/wallhaven-n6yoj7.jpg',
+    'https://w.wallhaven.cc/full/ne/wallhaven-neewvl.jpg',
+    'https://w.wallhaven.cc/full/4v/wallhaven-4vodml.jpg',
+    'https://w.wallhaven.cc/full/ne/wallhaven-ne96z8.jpg',
+    'https://w.wallhaven.cc/full/4y/wallhaven-4yqldg.jpg',
+    'https://w.wallhaven.cc/full/nk/wallhaven-nk88q1.jpg',
+    'https://w.wallhaven.cc/full/47/wallhaven-47jjvy.jpg',
+    'https://w.wallhaven.cc/full/n6/wallhaven-n6dy86.jpg',
+    'https://w.wallhaven.cc/full/01/wallhaven-01prz3.jpg',
+    'https://w.wallhaven.cc/full/nk/wallhaven-nk7oz7.jpg',
+    'https://w.wallhaven.cc/full/49/wallhaven-49mldd.jpg',
+    'https://w.wallhaven.cc/full/49/wallhaven-49m7w1.jpg',
+    'https://w.wallhaven.cc/full/43/wallhaven-439gd3.jpg',
+    'https://w.wallhaven.cc/full/4x/wallhaven-4xl91l.jpg',
+    'https://w.wallhaven.cc/full/nm/wallhaven-nmdyq8.jpg',
+    'https://w.wallhaven.cc/full/4d/wallhaven-4dgwl3.jpg',
+    'https://w.wallhaven.cc/full/ne/wallhaven-neyyj8.jpg',
+    'https://w.wallhaven.cc/full/4x/wallhaven-4xll3v.jpg',
+    'https://w.wallhaven.cc/full/4v/wallhaven-4vgm35.jpg',
+    'https://w.wallhaven.cc/full/nm/wallhaven-nm8v80.jpg',
+    'https://w.wallhaven.cc/full/4g/wallhaven-4go7q0.jpg',
+    'https://w.wallhaven.cc/full/48/wallhaven-48y210.jpg',
+    'https://w.wallhaven.cc/full/0j/wallhaven-0jv2q0.jpg',
+    'https://w.wallhaven.cc/full/4o/wallhaven-4ogx9n.jpg',
+    'https://w.wallhaven.cc/full/ne/wallhaven-ne8zon.jpg',
+    'https://w.wallhaven.cc/full/nm/wallhaven-nm9om4.jpg'
+];
 
-    return fetch(url, { cache: 'no-store' })
-        .then(function (r) { return r.json(); })
-        .then(function (d) {
-            var pages = (d && d.query && d.query.pages) || {};
-            var out = [];
-            Object.keys(pages).forEach(function (k) {
-                var ii = pages[k].imageinfo && pages[k].imageinfo[0];
-                if (!ii) return;
-                if (ii.mime === 'image/jpeg' && ii.width > ii.height &&
-                    ii.width >= 800 && ii.thumburl) {
-                    out.push({ url: ii.thumburl, title: pages[k].title || '', w: ii.width, h: ii.height });
-                }
-            });
-            return out;
-        })
-        .catch(function () { return []; });
+/* проверяем, что картинка реально загружается, прежде чем ставить её фоном */
+function preloadBg(url, timeoutMs) {
+    return new Promise(function (resolve) {
+        var done = false;
+        var img = new Image();
+        var timer = setTimeout(function () {
+            if (done) return;
+            done = true;
+            resolve(false);
+        }, timeoutMs || 15000);
+        img.onload = function () {
+            if (done) return;
+            done = true;
+            clearTimeout(timer);
+            resolve(true);
+        };
+        img.onerror = function () {
+            if (done) return;
+            done = true;
+            clearTimeout(timer);
+            resolve(false);
+        };
+        img.src = url;
+    });
 }
 
-function fetchCommons(term) {
-    return commonsList('&generator=search&gsrsearch=' + encodeURIComponent(term) +
-        '&gsrnamespace=6&gsrlimit=50');
-}
-
-function fetchCommonsCat(cat) {
-    return commonsList('&generator=categorymembers&gcmtitle=' + encodeURIComponent(cat) +
-        '&gcmtype=file&gcmlimit=50');
-}
-
-/* фон в тематике стимпанк: подборки и поиск с Викисклада */
+/* случайный стимпанк-фон из подборки */
 function fetchOnlineBg() {
     BG_SEASON = 'стимпанк';
+    var pool = STEAMPUNK_BG.slice();
+    if (BG_LAST) {
+        var withoutLast = pool.filter(function (u) { return u !== BG_LAST; });
+        if (withoutLast.length) pool = withoutLast;
+    }
 
-    var listsP = [
-        fetchCommonsCat('Category:Steampunk machines'),
-        fetchCommonsCat('Category:Steampunk'),
-        fetchCommons('steampunk'),
-        fetchCommons('steampunk clockwork')
-    ];
+    for (var i = pool.length - 1; i > 0; i--) {
+        var j = Math.floor(Math.random() * (i + 1));
+        var t = pool[i]; pool[i] = pool[j]; pool[j] = t;
+    }
 
-    Promise.all(listsP).then(function (lists) {
-        var seen = {};
-        var cands = [];
-        lists.forEach(function (lst) {
-            lst.forEach(function (c) {
-                if (!seen[c.url]) { seen[c.url] = 1; cands.push(c); }
-            });
-        });
+    var attempts = Math.min(5, pool.length);
+    var idx = 0;
 
-        if (!cands.length) {
-            BG_ERR = 'нет фото стимпанк';
+    function tryNext() {
+        if (idx >= attempts) {
+            BG_ERR = 'не удалось загрузить фон';
             setBg(getDefaultBg(), false);
-            BG_MODE = 'встроенный · нет фото';
+            BG_MODE = 'встроенный · фото не загрузилось';
             return;
         }
+        var url = pool[idx++];
+        preloadBg(url, 15000).then(function (ok) {
+            if (!ok) { tryNext(); return; }
+            BG_ERR = null;
+            BG_LAST = url;
+            setBg('url("' + url + '")', true);
+        });
+    }
 
-        /* предпочитаем широкие кадры (ближе к пропорции табло), но берём и остальные */
-        var wide = cands.filter(function (c) { return c.w && c.h && c.w / c.h >= 1.4; });
-        var pool = wide.length ? wide : cands;
-
-        var fresh = pool.filter(function (c) { return c.url !== BG_LAST; });
-        if (fresh.length) pool = fresh;
-        else if (pool !== cands) {
-            pool = cands.filter(function (c) { return c.url !== BG_LAST; });
-            if (!pool.length) pool = cands;
-        }
-
-        BG_ERR = null;
-        var pick = pool[Math.floor(Math.random() * pool.length)];
-        BG_LAST = pick.url;
-        setBg('url("' + pick.url + '")', true);
-    });
+    tryNext();
 }
 
 function startBackground() {
