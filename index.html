@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#070b14">
-<meta name="board-build" content="2026-12-18.1">
+<meta name="board-build" content="2026-12-18.2">
 <title>Гродно — табло</title>
 <style>
     /* ---------- база ---------- */
@@ -488,6 +488,9 @@
         display:flex; justify-content:space-between; gap:10px;
         padding:10px 18px; border-top:1px solid rgba(120,180,255,.16);
     }
+    /* оболочка: табло в iframe, чтобы автообновление не выходило из полного экрана */
+    #boardFrame{position:fixed; inset:0; width:100%; height:100%; border:0; background:#000; z-index:1}
+    #fsOverlay{position:fixed; inset:0; z-index:2; background:transparent; display:none}
 </style>
 </head>
 <body>
@@ -1453,7 +1456,15 @@ function clockTick() {
 }
 
 /* ------------------------- полноэкранный режим ------------------------- */
+function boardEmbedded() {
+    return window.self !== window.top;
+}
+
 function enterFullscreen() {
+    if (boardEmbedded()) {
+        if (window.parent && window.parent.__shellEnter) window.parent.__shellEnter();
+        return;
+    }
     var el = document.documentElement;
     var req = el.requestFullscreen || el.webkitRequestFullscreen || el.msRequestFullscreen;
     if (!req) return;
@@ -1464,6 +1475,10 @@ function enterFullscreen() {
 }
 
 function exitFullscreen() {
+    if (boardEmbedded()) {
+        if (window.parent && window.parent.__shellExit) window.parent.__shellExit();
+        return;
+    }
     var ex = document.exitFullscreen || document.webkitExitFullscreen || document.msExitFullscreen;
     if (!ex) return;
     try {
@@ -1474,6 +1489,11 @@ function exitFullscreen() {
 
 function syncFullscreenClass() {
     var on = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+    if (boardEmbedded()) {
+        try {
+            if (window.parent && window.parent.__shellIsFullscreen) on = window.parent.__shellIsFullscreen();
+        } catch (e) {}
+    }
     document.body.classList.toggle('is-fs', on);
 }
 
@@ -1572,7 +1592,11 @@ function init() {
     /* скрываем курсор в полноэкранном режиме после простоя */
     var cursorTimer = null;
     document.addEventListener('mousemove', function () {
-        if (!document.fullscreenElement) return;
+        var fsOn = Boolean(document.fullscreenElement);
+        if (!fsOn && boardEmbedded()) {
+            try { fsOn = !!(window.parent && window.parent.__shellIsFullscreen && window.parent.__shellIsFullscreen()); } catch (e) {}
+        }
+        if (!fsOn) return;
         document.body.classList.add('show-cursor');
         if (cursorTimer) clearTimeout(cursorTimer);
         cursorTimer = setTimeout(function () {
@@ -2946,6 +2970,12 @@ function tryReloadForUpdate() {
         return;
     }
     UPDATE.pending = false;
+    /* в оболочке перезагружаем только iframe — верхняя страница остаётся
+       в полноэкранном режиме */
+    if (boardEmbedded() && window.parent && typeof window.parent.__shellReloadBoard === 'function') {
+        window.parent.__shellReloadBoard(UPDATE.build || String(Date.now()), location.hash || '');
+        return;
+    }
     var target = location.pathname + '?v=' + encodeURIComponent(UPDATE.build || String(Date.now())) +
         '&t=' + Date.now() + (location.hash || '');
     location.replace(target);
@@ -3021,6 +3051,90 @@ function initAutoUpdate() {
     window.addEventListener('online', function () { checkUpdate(); });
 }
 
+/* ------------------------- оболочка для GitHub Pages ------------------------- */
+/* Верхняя страница держит полноэкранный режим, а само табло живёт в iframe.
+   При автообновлении перезагружается только iframe — полный экран не теряется. */
+function isShellMode() {
+    return (location.protocol === 'http:' || location.protocol === 'https:') &&
+        window.self === window.top;
+}
+
+function initShell() {
+    var frame = document.createElement('iframe');
+    frame.id = 'boardFrame';
+    frame.setAttribute('allow', 'fullscreen; autoplay');
+    frame.src = location.pathname + '?embed=1' + (location.hash || '');
+    document.body.appendChild(frame);
+
+    var overlay = document.createElement('div');
+    overlay.id = 'fsOverlay';
+    document.body.appendChild(overlay);
+
+    var fsFailed = false;
+
+    function fsOn() {
+        return Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+    }
+
+    function syncShellFs() {
+        var on = fsOn();
+        document.body.classList.toggle('is-fs', on);
+        overlay.style.display = (on || fsFailed) ? 'none' : 'block';
+        try {
+            if (frame.contentWindow && frame.contentWindow.syncFullscreenClass) {
+                frame.contentWindow.syncFullscreenClass();
+            }
+        } catch (e) {}
+    }
+
+    window.__shellIsFullscreen = fsOn;
+
+    window.__shellEnter = function () {
+        if (fsOn() || fsFailed) return;
+        var el = document.documentElement;
+        var req = el.requestFullscreen || el.webkitRequestFullscreen || el.msRequestFullscreen;
+        if (!req) { fsFailed = true; syncShellFs(); return; }
+        try {
+            var p = req.call(el);
+            if (p && p.catch) p.catch(function () { fsFailed = true; syncShellFs(); });
+        } catch (e) {
+            fsFailed = true;
+            syncShellFs();
+        }
+    };
+
+    window.__shellExit = function () {
+        var ex = document.exitFullscreen || document.webkitExitFullscreen || document.msExitFullscreen;
+        if (!ex) return;
+        try {
+            var p = ex.call(document);
+            if (p && p.catch) p.catch(function () {});
+        } catch (e) {}
+    };
+
+    window.__shellReloadBoard = function (build, hash) {
+        var url = location.pathname + '?embed=1&v=' + encodeURIComponent(build || String(Date.now())) +
+            '&t=' + Date.now() + (hash || '');
+        frame.src = url;
+    };
+
+    overlay.addEventListener('click', function (e) {
+        e.stopPropagation();
+        window.__shellEnter();
+    });
+
+    document.addEventListener('fullscreenchange', syncShellFs);
+    document.addEventListener('webkitfullscreenchange', syncShellFs);
+
+    var testReq = document.documentElement.requestFullscreen ||
+        document.documentElement.webkitRequestFullscreen ||
+        document.documentElement.msRequestFullscreen;
+    if (!testReq) fsFailed = true;
+
+    frame.addEventListener('load', syncShellFs);
+    syncShellFs();
+}
+
 /* запуск с перехватом ошибок: если что-то не поддержал старый WebView,
    это будет видно в индикаторе сети, а не молчаливым пустым экраном */
 function boot() {
@@ -3037,10 +3151,15 @@ function boot() {
     }
 }
 
+function startApp() {
+    if (isShellMode()) initShell();
+    else boot();
+}
+
 if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', boot);
+    document.addEventListener('DOMContentLoaded', startApp);
 } else {
-    boot();
+    startApp();
 }
 </script>
 </body>
