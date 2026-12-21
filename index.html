@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#070b14">
-<meta name="board-build" content="2026-12-21.2">
+<meta name="board-build" content="2026-12-21.3">
 <title>Гродно — табло</title>
 <style>
     /* ---------- база ---------- */
@@ -420,9 +420,17 @@
         position:absolute; left:0; bottom:0; width:100px; height:100px;
         z-index:25; cursor:pointer;
     }
+    #buildInfo{
+        position:absolute; left:8px; bottom:6px; z-index:24;
+        pointer-events:none;
+        font:11px/1.2 ui-monospace,SFMono-Regular,Consolas,monospace;
+        color:rgba(200,222,255,.42);
+        text-shadow:0 1px 4px rgba(0,0,0,.8);
+        white-space:nowrap;
+    }
     #settingsCorner::after{
         content:"⚙";
-        position:absolute; left:50%; bottom:12px; transform:translateX(-50%);
+        position:absolute; left:50%; bottom:28px; transform:translateX(-50%);
         font-size:24px; line-height:1; color:rgba(200,222,255,0);
         transition:color .25s ease, transform .25s ease;
     }
@@ -519,6 +527,7 @@
 
     <div id="status"><span id="statusDot"></span><span id="statusText">запуск…</span></div>
     <div id="hint">Клик — во весь экран · клик по коту — мурчание</div>
+    <div id="buildInfo" aria-hidden="true"></div>
     <footer class="ticker" aria-label="Курсы валют и криптовалют">
         <div class="ticker__viewport">
             <div id="tickerTrack" class="ticker__track"></div>
@@ -1641,6 +1650,7 @@ function init() {
     initDebug();
     initTraffic();
     initLunch();
+    renderBuildInfo();
 
     if (!state.fiat.length) {
         /* пока НБРБ не ответил — показываем честные «—», а не выдуманные курсы */
@@ -2941,6 +2951,14 @@ var UPDATE = {
 function currentBuild() {
     var m = document.querySelector ? document.querySelector('meta[name="board-build"]') : null;
     return m ? (m.getAttribute('content') || '') : '';
+}
+
+function renderBuildInfo() {
+    var el = $('buildInfo');
+    if (!el) return;
+    var b = currentBuild();
+    var m = b.match(/^(\d{4})-(\d{2})-(\d{2})\.(\d+)$/);
+    el.textContent = m ? ('v' + b + ' · ' + m[3] + '.' + m[2] + '.' + m[1]) : ('v' + b);
 }
 
 function buildFromHtml(text) {
