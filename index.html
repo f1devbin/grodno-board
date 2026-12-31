@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#070b14">
-<meta name="board-build" content="2026-12-21.4">
+<meta name="board-build" content="2026-12-31.1">
 <title>Гродно — табло</title>
 <style>
     /* ---------- база ---------- */
@@ -800,6 +800,82 @@ var STEAMPUNK_BG = [
     'https://w.wallhaven.cc/full/nm/wallhaven-nm9om4.jpg'
 ];
 
+/* Новогодние обои с Wallhaven (ёлки, гирлянды, зимние города, фейерверки). */
+var NEWYEAR_BG = [
+    'https://w.wallhaven.cc/full/k8/wallhaven-k8v8v1.png',
+    'https://w.wallhaven.cc/full/zp/wallhaven-zp3p3y.png',
+    'https://w.wallhaven.cc/full/po/wallhaven-pov98m.jpg',
+    'https://w.wallhaven.cc/full/3q/wallhaven-3qgzr6.png',
+    'https://w.wallhaven.cc/full/og/wallhaven-ogj5z9.jpg',
+    'https://w.wallhaven.cc/full/ly/wallhaven-lyz66q.jpg',
+    'https://w.wallhaven.cc/full/ly/wallhaven-lyz3xp.jpg',
+    'https://w.wallhaven.cc/full/yq/wallhaven-yq586l.jpg',
+    'https://w.wallhaven.cc/full/we/wallhaven-wejvor.png',
+    'https://w.wallhaven.cc/full/2y/wallhaven-2ylwgx.png',
+    'https://w.wallhaven.cc/full/7p/wallhaven-7pkr9o.jpg',
+    'https://w.wallhaven.cc/full/x6/wallhaven-x6w8kl.png',
+    'https://w.wallhaven.cc/full/l8/wallhaven-l8gerl.jpg',
+    'https://w.wallhaven.cc/full/d6/wallhaven-d6dmjg.jpg',
+    'https://w.wallhaven.cc/full/l8/wallhaven-l8y6kr.jpg',
+    'https://w.wallhaven.cc/full/rr/wallhaven-rrd1yq.jpg',
+    'https://w.wallhaven.cc/full/p9/wallhaven-p9kxle.jpg',
+    'https://w.wallhaven.cc/full/5g/wallhaven-5g7k78.jpg',
+    'https://w.wallhaven.cc/full/rr/wallhaven-rrdq8q.jpg',
+    'https://w.wallhaven.cc/full/kx/wallhaven-kx78o7.jpg',
+    'https://w.wallhaven.cc/full/o5/wallhaven-o53xpp.jpg',
+    'https://w.wallhaven.cc/full/gp/wallhaven-gp8387.png',
+    'https://w.wallhaven.cc/full/p9/wallhaven-p98vpj.jpg',
+    'https://w.wallhaven.cc/full/9d/wallhaven-9d69jx.jpg',
+    'https://w.wallhaven.cc/full/ex/wallhaven-exywgr.jpg',
+    'https://w.wallhaven.cc/full/p9/wallhaven-p98y1m.jpg',
+    'https://w.wallhaven.cc/full/7p/wallhaven-7p3r3y.jpg',
+    'https://w.wallhaven.cc/full/3l/wallhaven-3lxz9y.jpg',
+    'https://w.wallhaven.cc/full/1p/wallhaven-1p6yl3.jpg',
+    'https://w.wallhaven.cc/full/ex/wallhaven-exlqrl.png',
+    'https://w.wallhaven.cc/full/3l/wallhaven-3lr2wd.png',
+    'https://w.wallhaven.cc/full/2y/wallhaven-2ydg9y.jpg',
+    'https://w.wallhaven.cc/full/ex/wallhaven-ex75m8.jpg',
+    'https://w.wallhaven.cc/full/zy/wallhaven-zymo1g.jpg',
+    'https://w.wallhaven.cc/full/qz/wallhaven-qz69kd.jpg',
+    'https://w.wallhaven.cc/full/4y/wallhaven-4yywd7.jpg',
+    'https://w.wallhaven.cc/full/0q/wallhaven-0q1prd.jpg',
+    'https://w.wallhaven.cc/full/49/wallhaven-49jkmd.jpg',
+    'https://w.wallhaven.cc/full/42/wallhaven-42lx59.jpg',
+    'https://w.wallhaven.cc/full/4d/wallhaven-4dopym.jpg',
+    'https://w.wallhaven.cc/full/0j/wallhaven-0j3lmq.jpg',
+    'https://w.wallhaven.cc/full/k7/wallhaven-k7j6dq.jpg',
+    'https://w.wallhaven.cc/full/28/wallhaven-2885jx.jpg',
+    'https://w.wallhaven.cc/full/2e/wallhaven-2evpqy.jpg',
+    'https://w.wallhaven.cc/full/g8/wallhaven-g8lkvd.jpg',
+    'https://w.wallhaven.cc/full/2e/wallhaven-2ewdpm.jpg',
+    'https://w.wallhaven.cc/full/2e/wallhaven-2ejm3m.jpg',
+    'https://w.wallhaven.cc/full/kw/wallhaven-kwxx76.jpg',
+    'https://w.wallhaven.cc/full/r7/wallhaven-r7ljgq.jpg',
+    'https://w.wallhaven.cc/full/zx/wallhaven-zxemjj.jpg',
+    'https://w.wallhaven.cc/full/zx/wallhaven-zxdmzg.jpg',
+    'https://w.wallhaven.cc/full/eo/wallhaven-eo6zwo.jpg',
+    'https://w.wallhaven.cc/full/1j/wallhaven-1jr989.jpg',
+    'https://w.wallhaven.cc/full/95/wallhaven-95rqz8.jpg',
+    'https://w.wallhaven.cc/full/eo/wallhaven-eowqoo.jpg',
+    'https://w.wallhaven.cc/full/1j/wallhaven-1jrmy9.jpg',
+    'https://w.wallhaven.cc/full/1j/wallhaven-1jrrkw.jpg',
+    'https://w.wallhaven.cc/full/od/wallhaven-od3q6p.jpg',
+    'https://w.wallhaven.cc/full/0q/wallhaven-0qggo7.jpg',
+    'https://w.wallhaven.cc/full/4o/wallhaven-4o6dx7.jpg',
+    'https://w.wallhaven.cc/full/45/wallhaven-45ee63.jpg',
+    'https://w.wallhaven.cc/full/43/wallhaven-43d68d.jpg',
+    'https://w.wallhaven.cc/full/rd/wallhaven-rdy8d7.jpg',
+    'https://w.wallhaven.cc/full/0p/wallhaven-0p5e7j.jpg',
+    'https://w.wallhaven.cc/full/21/wallhaven-21j789.jpg',
+    'https://w.wallhaven.cc/full/xe/wallhaven-xe8v9v.jpg',
+    'https://w.wallhaven.cc/full/7p/wallhaven-7pq973.jpg',
+    'https://w.wallhaven.cc/full/g8/wallhaven-g8yyoe.jpg',
+    'https://w.wallhaven.cc/full/lm/wallhaven-lm6x5l.jpg',
+    'https://w.wallhaven.cc/full/kw/wallhaven-kwemem.jpg',
+    'https://w.wallhaven.cc/full/g8/wallhaven-g8ljyq.jpg'
+];
+
+
 /* проверяем, что картинка реально загружается, прежде чем ставить её фоном */
 function preloadBg(url, timeoutMs) {
     return new Promise(function (resolve) {
@@ -826,10 +902,20 @@ function preloadBg(url, timeoutMs) {
     });
 }
 
-/* случайный стимпанк-фон из подборки */
+/* с 24 декабря по 13 января включительно — новогодние картинки */
+function isNewYearBg() {
+    var off = (typeof MINSK_OFFSET === 'number') ? MINSK_OFFSET : 0;
+    var d = new Date(Date.now() + off);
+    var m = d.getUTCMonth();
+    var day = d.getUTCDate();
+    return (m === 11 && day >= 24) || (m === 0 && day <= 13);
+}
+
+/* случайный фон из подборки: новогодний в праздники, иначе стимпанк */
 function fetchOnlineBg() {
-    BG_SEASON = 'стимпанк';
-    var pool = STEAMPUNK_BG.slice();
+    var newYear = isNewYearBg();
+    BG_SEASON = newYear ? 'новогодние' : 'стимпанк';
+    var pool = (newYear ? NEWYEAR_BG : STEAMPUNK_BG).slice();
     if (BG_LAST) {
         var withoutLast = pool.filter(function (u) { return u !== BG_LAST; });
         if (withoutLast.length) pool = withoutLast;
@@ -863,7 +949,7 @@ function fetchOnlineBg() {
 }
 
 function startBackground() {
-    /* по умолчанию — встроенный пейзаж. «Фото из сети» — случайные фото Гродно. */
+    /* по умолчанию — встроенный пейзаж. «Фото из сети» — случайные обои из подборки. */
     BG_MODE = 'встроенный';
     setBg(getDefaultBg(), false);
 
